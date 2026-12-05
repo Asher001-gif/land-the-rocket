@@ -12,7 +12,7 @@ A low-poly, voxel-style 2.5D side-scroller. Fly the rocket from the start pad an
 Phones and tablets are detected automatically: ◀ ▶ buttons appear on screen and you press and hold the rocket itself to thrust (clicking and holding the rocket with a mouse works too). Best played in landscape. There is no HUD: only a how-to-play line on the home screen, and a "Level 1 / Try to land!" intro when you press Play. Crashing snaps a Polaroid-style photo captioned "Mission failed!".
 
 ## Landing rules
-Touch down on both fins, upright (< 20° tilt), with vertical speed < 5.5 and sideways speed < 3.5. The HUD shows **SAFE TO LAND** when you're within limits. Water, walls and the rocket body hitting the ground = crash.
+Land upright on both fins. If the rocket leans too far (more than ~20°) or only one fin is on solid ground, it loses balance and tips over; if the top of the rocket touches the ground it is destroyed. Falling faster than ~15 units per second also crashes it. Water and walls crash it too.
 
 ## Run it
 It uses ES modules, so serve the folder (opening `index.html` directly won't work):

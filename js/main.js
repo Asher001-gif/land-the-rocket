@@ -51,7 +51,8 @@ let clock = 0, resultTimer = 0, photo = null, photoDue = -1, photoNow = false;
 
 function show(name) {
   for (const k in screens) screens[k].classList.toggle('hidden', k !== name);
-  $('howto').classList.toggle('hidden', name !== 'menu');       // how-to-play text only until Play is pressed
+  const corner = name === 'menu' || name === 'game';
+  $('howto').classList.toggle('hidden', !corner); $('levelTag').classList.toggle('hidden', !corner);
   if (name !== 'game') $('intro').classList.add('hidden');
 }
 
@@ -61,7 +62,7 @@ function loadLevel(i) {
   world = buildWorld(level); scene.add(world.group);
   camera.fov = level.camera.fov; camera.updateProjectionMatrix();
   effects.clear(); resetLevel();
-  $('curLevelNum').textContent = 'Level ' + level.id; $('curLevelName').textContent = level.name;
+  $('levelTag').textContent = 'Level ' + level.id + ' · ' + level.name;
 }
 
 function resetLevel() {

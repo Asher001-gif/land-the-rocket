@@ -6,7 +6,7 @@ export const FOOT_Y = 1.26;
 export const GRAVITY = 9;
 export const THRUST = 17;
 export const TURN_SPEED = 2.3;           // rad/s
-export const SAFE_VY = 5.5, SAFE_VX = 3.5, SAFE_ANGLE = 0.35;
+export const SAFE_VY = 15, SAFE_VX = 6, SAFE_ANGLE = 0.35;
 
 const norm = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
@@ -37,6 +37,7 @@ export class Lander {
 
   update(dt, inp) {
     if (this.state === 'crashed') return;
+    if (this.state === 'toppling') return this.topple(dt);
     if (this.state === 'won') { this.a += (0 - norm(this.a)) * Math.min(1, dt * 10); this.thrusting = false; return; }
 
     this.thrusting = !!inp.up;
@@ -92,13 +93,37 @@ export class Lander {
   touchdown() {
     const ang = this.angle();
     if (this.vy <= -SAFE_VY || Math.abs(this.vx) >= SAFE_VX) return this.doCrash('Too fast! Slow down before touchdown.');
-    if (Math.abs(ang) >= SAFE_ANGLE) return this.doCrash('Too tilted! Keep the rocket upright when landing.');
+    // Leaning too far, or only one fin on the ground: the rocket loses balance and tips over.
+    if (Math.abs(ang) >= SAFE_ANGLE) return this.startTopple(ang > 0 ? 1 : -1);
     const hl = this.H(this.x - 0.66), hr = this.H(this.x + 0.66);
-    if (hl === 0 || hr === 0 || hl !== hr) return this.doCrash('Unstable landing! Both fins need flat ground.');
+    if (hl !== hr || hl === 0) return this.startTopple(hl > hr ? -1 : 1, hl > hr ? 0 : 1);
     this.y = hl + FOOT_Y; this.vx = 0; this.vy = 0; this.w = 0;
     this.state = 'landed';
     const g = this.level.goal;
     if (this.x - 0.66 >= g.x0 - 0.05 && this.x + 0.66 <= g.x1 + 0.05 && hl === this.H(g.x0)) this.state = 'won';
+  }
+
+  // Pivot on one fin and fall over; if the nose/body touches the ground the rocket is destroyed.
+  startTopple(dir, pivotIdx) {
+    const feet = this.pts(FOOT, this.x, this.y, this.a);
+    if (pivotIdx === undefined) pivotIdx = feet[0][1] < feet[1][1] ? 0 : 1;
+    const [wx] = feet[pivotIdx];
+    this.pivot = { wx, wy: Math.max(this.H(wx), 0), lx: FOOT[pivotIdx][0], ly: FOOT[pivotIdx][1] };
+    this.state = 'toppling'; this.vx = this.vy = 0; this.w = dir * 0.5; this.thrusting = false;
+  }
+
+  topple(dt) {
+    this.thrusting = false;
+    const dir = Math.sign(this.w) || 1;
+    this.w += dir * 7 * dt; this.a += this.w * dt;
+    const s = Math.sin(this.a), c = Math.cos(this.a), pv = this.pivot;
+    this.x = pv.wx - (pv.lx * c + pv.ly * s);
+    this.y = pv.wy - (-pv.lx * s + pv.ly * c);
+    for (const [bx, by] of this.pts(BODY, this.x, this.y, this.a)) {
+      const h = this.H(bx);
+      if (by < h || (h === 0 && by < 0)) return this.doCrash('Tipped over! The top of the rocket hit the ground.', h === 0);
+    }
+    if (Math.abs(this.a) > 1.6) this.doCrash('Tipped over! The top of the rocket hit the ground.');
   }
 
   doCrash(reason, water = false) {

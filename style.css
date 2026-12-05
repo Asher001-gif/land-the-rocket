@@ -51,3 +51,8 @@ h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
 #touch button { width: 96px; height: 96px; border: 0; border-radius: 26px; font-size: 34px; color: #fff; background: rgba(42,125,230,.72); box-shadow: 0 5px 0 rgba(27,88,176,.85); touch-action: none; }
 #touch button.down { transform: translateY(4px); filter: brightness(1.25); box-shadow: 0 1px 0 rgba(27,88,176,.85); }
 @media (max-height: 460px) { #touch button { width: 80px; height: 80px; } #menu { padding-top: 9vh; gap: 10px; } .plate { padding: 8px 14px; } .btn { height: 52px; } }
+
+/* small corner texts */
+#howto { top: auto; bottom: 10px; left: auto; right: 14px; max-width: 48vw; text-align: right; font-size: 12px; font-weight: 700; opacity: .9; padding: 0; }
+#levelTag { position: fixed; top: 12px; right: 14px; z-index: 6; color: #fff; font-size: 13px; font-weight: 800; text-shadow: 0 2px 5px rgba(0,0,0,.55); pointer-events: none; }
+#menu { padding-top: 14vh; }
