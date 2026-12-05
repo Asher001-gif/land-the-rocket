@@ -50,8 +50,15 @@ export class Lander {
     const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
     for (let s = 0; s < n && this.state === 'flying'; s++) this.sub(h, inp);
 
-    if (this.y > 70) { this.y = 70; this.vy = Math.min(this.vy, 0); }
-    this.x = Math.max(-30, Math.min(this.level.width + 30, this.x));
+    this.checkBounds();
+  }
+
+  // Invisible walls around the level (set per level in levels.js `bounds`).
+  checkBounds() {
+    if (this.state !== 'flying') return;
+    const b = this.level.bounds || { minX: -10, maxX: this.level.width + 10, maxY: 32 };
+    if (this.y > b.maxY) this.doCrash('Flew too high! The rocket left the safe airspace.');
+    else if (this.x < b.minX || this.x > b.maxX) this.doCrash('Flew out of the map!');
   }
 
   sub(h, inp) {
