@@ -31,10 +31,6 @@ h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
 #result p { margin: 0; font-size: 20px; font-weight: 700; max-width: 420px; }
 
 
-#touch { position: fixed; left: 0; right: 0; bottom: 18px; z-index: 6; display: flex; justify-content: space-between; padding: 0 18px; }
-#touch button { width: 84px; height: 84px; margin-right: 12px; border: 0; border-radius: 24px; font-size: 30px; color: #fff; background: rgba(42,125,230,.7); box-shadow: 0 5px 0 rgba(27,88,176,.8); }
-#touch button.thrust { margin: 0; background: rgba(255,140,30,.8); box-shadow: 0 5px 0 rgba(200,90,10,.8); font-size: 26px; line-height: 1; } #touch small { font-size: 11px; }
-#touch button.down { transform: translateY(4px); filter: brightness(1.2); }
 
 @media (min-aspect-ratio: 1/1) { #menu { align-items: flex-start; text-align: left; padding-left: 8vw; } }
 
@@ -50,3 +46,8 @@ h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
 @keyframes drop { from { transform: translateY(-60px) rotate(8deg); opacity: 0; } to { transform: rotate(-4deg); opacity: 1; } }
 #flash { position: fixed; inset: 0; background: #fff; z-index: 9; pointer-events: none; animation: flash .35s ease-out forwards; }
 @keyframes flash { from { opacity: .9; } to { opacity: 0; } }
+
+#touch { position: fixed; left: 0; bottom: 0; z-index: 6; display: flex; gap: 14px; padding: 0 0 calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); touch-action: none; }
+#touch button { width: 96px; height: 96px; border: 0; border-radius: 26px; font-size: 34px; color: #fff; background: rgba(42,125,230,.72); box-shadow: 0 5px 0 rgba(27,88,176,.85); touch-action: none; }
+#touch button.down { transform: translateY(4px); filter: brightness(1.25); box-shadow: 0 1px 0 rgba(27,88,176,.85); }
+@media (max-height: 460px) { #touch button { width: 80px; height: 80px; } #menu { padding-top: 9vh; gap: 10px; } .plate { padding: 8px 14px; } .btn { height: 52px; } }

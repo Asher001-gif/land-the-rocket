@@ -14,6 +14,19 @@ let progress = { completed: [], best: {} };
 try { progress = Object.assign(progress, JSON.parse(localStorage.getItem('ltr_progress') || '{}')); } catch (e) { /* storage unavailable */ }
 const save = () => { try { localStorage.setItem('ltr_progress', JSON.stringify(progress)); } catch (e) { /* ignore */ } };
 
+/* ---------- device detection (phone/tablet vs desktop) ---------- */
+let isTouch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
+function applyDevice() {
+  document.body.classList.toggle('touch', isTouch);
+  const portrait = innerHeight > innerWidth;
+  $('howto').innerHTML = isTouch
+    ? 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Hold the rocket to thrust &nbsp;·&nbsp; Land on the black &amp; white block' + (portrait ? '<br>Turn your phone sideways (landscape) for the best view' : '')
+    : 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Land on the black &amp; white block';
+  if (!isTouch) $('touch').classList.add('hidden');
+}
+addEventListener('touchstart', () => { if (!isTouch) { isTouch = true; applyDevice(); } }, { once: true, passive: true });
+addEventListener('contextmenu', (e) => e.preventDefault());
+
 /* ---------- three.js setup ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -82,7 +95,7 @@ function snapCamera() { camTarget.copy(followTarget()); applyCamera(0); }
 
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); applyDevice();
 }
 addEventListener('resize', resize);
 
@@ -92,7 +105,7 @@ function startPlay() {
   resetLevel(); mode = 'playing'; show('game');
   $('introLevel').textContent = 'Level ' + level.id; $('introTag').textContent = level.tagline || '';
   const it = $('intro'); it.classList.remove('hidden'); it.style.animation = 'none'; void it.offsetWidth; it.style.animation = '';
-  if (matchMedia('(pointer: coarse)').matches) $('touch').classList.remove('hidden');
+  if (isTouch) $('touch').classList.remove('hidden');
 }
 function buildLevelGrid() {
   const grid = $('grid'); grid.innerHTML = '';
@@ -142,6 +155,20 @@ function snapPhoto() {
 }
 
 /* ---------- input ---------- */
+// Press and hold the rocket itself (finger or mouse) to fire the thrusters.
+let rocketPointer = null;
+function onRocket(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  const p = new THREE.Vector3(lander.x, lander.y, 0).project(camera);
+  const sx = r.left + (p.x * 0.5 + 0.5) * r.width, sy = r.top + (-p.y * 0.5 + 0.5) * r.height;
+  return Math.hypot(e.clientX - sx, e.clientY - sy) < Math.max(70, r.height * 0.14);
+}
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (mode !== 'playing' || rocketPointer !== null || !onRocket(e)) return;
+  rocketPointer = e.pointerId; touch.up = true; e.preventDefault();
+});
+const release = (e) => { if (e.pointerId === rocketPointer) { rocketPointer = null; touch.up = false; } };
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
 const map = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', Space: 'up' };
 addEventListener('keydown', (e) => {
   if (map[e.code]) { keys[map[e.code]] = true; if (mode === 'playing') e.preventDefault(); }
