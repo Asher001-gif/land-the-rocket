@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Land the Rocket</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading">Loading…</div>
+
+<!-- Home / current level screen -->
+<div id="menu" class="screen">
+  <h1>LAND THE<br>ROCKET</h1>
+  <div class="plate"><small>Current Level</small><strong id="curLevelNum">Level 1</strong><em id="curLevelName"></em></div>
+  <button class="btn" id="btnPlay">Play</button>
+  <button class="btn" id="btnLevels">Level</button>
+</div>
+
+<!-- Level select -->
+<div id="levels" class="screen hidden">
+  <h2>Select Level</h2>
+  <div id="grid"></div>
+  <button class="btn" id="btnBack">Back</button>
+</div>
+
+<!-- In-game HUD -->
+<div id="hud" class="hidden">
+  <div class="row"><span>ALT <b id="hAlt">0</b></span><span>↕ <b id="hVy">0</b></span><span>↔ <b id="hVx">0</b></span><span>TILT <b id="hTilt">0°</b></span><span><b id="hTime">0s</b></span></div>
+  <div class="row"><span id="hGoal"></span><span id="hSafe" class="ok"></span></div>
+  <div class="help">A / D or ← → rotate &nbsp;·&nbsp; ↑ thrust &nbsp;·&nbsp; R restart &nbsp;·&nbsp; Esc menu</div>
+</div>
+
+<!-- Win / crash -->
+<div id="result" class="screen hidden">
+  <h2 id="resTitle"></h2><p id="resText"></p>
+  <button class="btn" id="btnNext">Next Level</button>
+  <button class="btn" id="btnRetry">Retry</button>
+  <button class="btn" id="btnResultLevels">Level</button>
+</div>
+
+<!-- Touch controls -->
+<div id="touch" class="hidden">
+  <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
+  <button data-k="up" class="thrust">▲<br><small>THRUST</small></button>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

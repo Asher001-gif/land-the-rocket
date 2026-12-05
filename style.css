@@ -1,0 +1,45 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cfeaff; touch-action: none;
+  font-family: ui-rounded, "Nunito", "Trebuchet MS", system-ui, sans-serif; color: #fff; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+
+#loading { position: fixed; inset: 0; display: grid; place-items: center; background: #3d8fe6; font-size: 28px; font-weight: 800; z-index: 20; }
+
+.screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 5; text-align: center; padding: 16px; }
+#menu { background: linear-gradient(rgba(20,60,120,.28), rgba(20,60,120,0) 55%); justify-content: flex-start; padding-top: 7vh; }
+h1 { margin: 0 0 4px; font-size: clamp(38px, 8vw, 72px); line-height: .95; letter-spacing: 2px; text-shadow: 0 5px 0 #1b5fb8, 0 10px 22px rgba(0,0,0,.25); }
+h2 { margin: 0; font-size: clamp(28px, 5vw, 44px); text-shadow: 0 4px 0 #1b5fb8; }
+h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
+
+.plate { width: 240px; padding: 12px 16px; border-radius: 18px; background: rgba(255,255,255,.88); color: #1b4f96; box-shadow: 0 6px 0 rgba(27,79,150,.35); display: flex; flex-direction: column; margin-bottom: 8px; }
+.plate small { font-size: 12px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; opacity: .7; }
+.plate strong { font-size: 30px; } .plate em { font-style: normal; font-weight: 700; opacity: .8; }
+
+/* all menu buttons share one size */
+.btn { width: 240px; height: 60px; border: 0; border-radius: 20px; font: inherit; font-size: 24px; font-weight: 800; color: #fff; cursor: pointer;
+  background: linear-gradient(#58b4ff, #2a7de6); box-shadow: 0 6px 0 #1b58b0, 0 12px 18px rgba(0,0,0,.2); transition: transform .08s, box-shadow .08s, filter .15s; }
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translateY(5px); box-shadow: 0 1px 0 #1b58b0, 0 4px 8px rgba(0,0,0,.2); }
+
+#levels, #result { background: rgba(18,60,120,.55); backdrop-filter: blur(4px); }
+#grid { display: grid; grid-template-columns: repeat(3, 130px); gap: 14px; }
+.card { height: 130px; border: 3px solid transparent; border-radius: 20px; background: rgba(255,255,255,.92); color: #1b4f96; font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 6px 0 rgba(27,79,150,.4); }
+.card b { font-size: 38px; } .card span { font-size: 13px; font-weight: 800; } .card i { font-style: normal; font-size: 12px; opacity: .7; }
+.card.selected { border-color: #ffd43b; } .card.locked { background: rgba(255,255,255,.4); color: rgba(27,79,150,.7); cursor: default; box-shadow: none; }
+#result p { margin: 0; font-size: 20px; font-weight: 700; max-width: 420px; }
+
+#hud { position: fixed; top: 0; left: 0; right: 0; z-index: 4; padding: 10px 14px; pointer-events: none; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+#hud .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#hud .row span { background: rgba(14,50,105,.62); border-radius: 12px; padding: 6px 12px; font-size: 14px; font-weight: 700; }
+#hud b { font-variant-numeric: tabular-nums; }
+#hSafe.ok { background: rgba(44,160,80,.85) !important; } #hSafe.bad { background: rgba(214,60,60,.85) !important; }
+#hud .help { font-size: 12px; opacity: .85; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+
+#touch { position: fixed; left: 0; right: 0; bottom: 18px; z-index: 6; display: flex; justify-content: space-between; padding: 0 18px; }
+#touch button { width: 84px; height: 84px; margin-right: 12px; border: 0; border-radius: 24px; font-size: 30px; color: #fff; background: rgba(42,125,230,.7); box-shadow: 0 5px 0 rgba(27,88,176,.8); }
+#touch button.thrust { margin: 0; background: rgba(255,140,30,.8); box-shadow: 0 5px 0 rgba(200,90,10,.8); font-size: 26px; line-height: 1; } #touch small { font-size: 11px; }
+#touch button.down { transform: translateY(4px); filter: brightness(1.2); }
+
+@media (min-aspect-ratio: 1/1) { #menu { align-items: flex-start; text-align: left; padding-left: 8vw; } }

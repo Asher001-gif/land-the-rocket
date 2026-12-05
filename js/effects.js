@@ -1,0 +1,66 @@
+import * as THREE from '../vendor/three.module.js';
+
+// Pooled voxel cubes used for exhaust, smoke, explosions, splashes and confetti.
+export class Effects {
+  constructor(scene, count = 260) {
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    this.items = [];
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      m.visible = false; scene.add(m);
+      this.items.push({ m, vx: 0, vy: 0, vz: 0, life: 0, max: 1, size: 0.2, g: 0, spin: 0 });
+    }
+    this.next = 0;
+  }
+
+  emit(x, y, z, vx, vy, vz, life, size, color, g = 0) {
+    const p = this.items[this.next]; this.next = (this.next + 1) % this.items.length;
+    p.m.position.set(x, y, z); p.m.material.color.set(color); p.m.visible = true;
+    p.m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    Object.assign(p, { vx, vy, vz, life, max: life, size, g, spin: (Math.random() - 0.5) * 8 });
+  }
+
+  exhaust(l) {
+    const dx = -Math.sin(l.a), dy = -Math.cos(l.a);
+    for (let n = 0; n < 2; n++) {
+      const sp = 5 + Math.random() * 4, j = () => (Math.random() - 0.5) * 1.6;
+      this.emit(l.x + dx * 1.5 + j() * 0.15, l.y + dy * 1.5, j() * 0.15,
+        dx * sp + l.vx * 0.4 + j(), dy * sp + l.vy * 0.4 + j(), j() * 0.6,
+        0.3 + Math.random() * 0.25, 0.16 + Math.random() * 0.14, Math.random() < 0.5 ? 0xff8a1f : 0xffd93b);
+    }
+    if (Math.random() < 0.35) this.emit(l.x + dx * 1.7, l.y + dy * 1.7, 0, dx * 3 + (Math.random() - 0.5), dy * 3, (Math.random() - 0.5), 0.8, 0.28, 0x9aa3ad);
+  }
+
+  explode(x, y, water) {
+    const cols = [0xf3f3f3, 0xe0403a, 0x555b66, 0x3b7be0];
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 7;
+      this.emit(x, y, 0, Math.cos(a) * s, Math.sin(a) * s + 3, (Math.random() - 0.5) * 6, 1.6 + Math.random(), 0.2 + Math.random() * 0.25, cols[i % 4], 14);
+    }
+    for (let i = 0; i < 45; i++) {
+      const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 8;
+      this.emit(x, y, 0, Math.cos(a) * s, Math.sin(a) * s, (Math.random() - 0.5) * 6, 0.5 + Math.random() * 0.5, 0.25 + Math.random() * 0.3,
+        water ? (i % 2 ? 0xbfe6ff : 0x4fa8f0) : (i % 2 ? 0xff7a18 : 0xffd93b), water ? 12 : 2);
+    }
+  }
+
+  confetti(x, y) {
+    const cols = [0xff5d5d, 0xffd93b, 0x4fc3ff, 0x7ee081, 0xffffff];
+    for (let i = 0; i < 70; i++) {
+      this.emit(x, y + 1, 0, (Math.random() - 0.5) * 9, 5 + Math.random() * 8, (Math.random() - 0.5) * 6, 1.6 + Math.random(), 0.18, cols[i % 5], 9);
+    }
+  }
+
+  clear() { for (const p of this.items) { p.life = 0; p.m.visible = false; } }
+
+  update(dt) {
+    for (const p of this.items) {
+      if (p.life <= 0) continue;
+      p.life -= dt; if (p.life <= 0) { p.m.visible = false; continue; }
+      p.vy -= p.g * dt;
+      p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
+      p.m.rotation.x += p.spin * dt; p.m.rotation.y += p.spin * dt;
+      p.m.scale.setScalar(p.size * Math.max(0.05, p.life / p.max));
+    }
+  }
+}
