@@ -1,0 +1,38 @@
+name: Build Game for Itch
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # Land The Rocket is plain HTML + ES modules (three.js is vendored in vendor/), so "build" = copy the game files.
+      # The heavy source model (assets/Space_rocket.blend) is NOT shipped; the web-ready mesh is assets/rocket.json.
+      # itch.io needs index.html at the root of the zip.
+      - name: Assemble dist
+        run: |
+          mkdir -p dist/assets
+          cp index.html style.css dist/
+          cp -r js vendor dist/
+          cp assets/rocket.json dist/assets/
+          test -f dist/index.html
+          test -f dist/style.css
+          test -f dist/js/main.js
+          test -f dist/vendor/three.module.js
+          test -f dist/vendor/three.core.js
+          test -f dist/assets/rocket.json
+
+      # Download "Land The Rocket" from the run's Artifacts and upload it to itch.io (HTML5, "played in browser").
+      - name: Upload Zip for Itch.io
+        uses: actions/upload-artifact@v4
+        with:
+          name: Land The Rocket
+          path: dist/
