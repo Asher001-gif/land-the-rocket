@@ -10,6 +10,7 @@ export const LEVELS = [
   {
     id: 1,
     name: 'First Flight',
+    tagline: 'Try to land!',
     width: 60,
     halfDepth: 4,                       // island is (2*halfDepth+1) blocks deep in Z
     heights: fromSegments(60, [

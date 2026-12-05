@@ -3,11 +3,11 @@ import { LEVELS } from './levels.js';
 import { buildWorld } from './world.js';
 import { createSky, HORIZON } from './sky.js';
 import { loadRocketGeometry, RocketView } from './rocket.js';
-import { Lander, SAFE_VX, SAFE_VY } from './physics.js';
+import { Lander } from './physics.js';
 import { Effects } from './effects.js';
 
 const $ = (id) => document.getElementById(id);
-const screens = { menu: $('menu'), levels: $('levels'), hud: $('hud'), result: $('result') };
+const screens = { menu: $('menu'), levels: $('levels'), result: $('result') };
 
 /* ---------- progress ---------- */
 let progress = { completed: [], best: {} };
@@ -34,9 +34,13 @@ const effects = new Effects(scene);
 let mode = 'menu', levelIdx = 0, level, world, lander, view, rocketGeo;
 const keys = { left: false, right: false, up: false }, touch = { left: false, right: false, up: false };
 const camTarget = new THREE.Vector3(), camLook = new THREE.Vector3();
-let clock = 0, resultTimer = 0;
+let clock = 0, resultTimer = 0, photo = null, photoDue = -1, photoNow = false;
 
-function show(name) { for (const k in screens) screens[k].classList.toggle('hidden', k !== name); }
+function show(name) {
+  for (const k in screens) screens[k].classList.toggle('hidden', k !== name);
+  $('howto').classList.toggle('hidden', name !== 'menu');       // how-to-play text only until Play is pressed
+  if (name !== 'game') $('intro').classList.add('hidden');
+}
 
 function loadLevel(i) {
   levelIdx = i; level = LEVELS[i];
@@ -85,7 +89,9 @@ addEventListener('resize', resize);
 /* ---------- UI flow ---------- */
 function goMenu() { mode = 'menu'; resetLevel(); show('menu'); $('touch').classList.add('hidden'); }
 function startPlay() {
-  resetLevel(); mode = 'playing'; show('hud');
+  resetLevel(); mode = 'playing'; show('game');
+  $('introLevel').textContent = 'Level ' + level.id; $('introTag').textContent = level.tagline || '';
+  const it = $('intro'); it.classList.remove('hidden'); it.style.animation = 'none'; void it.offsetWidth; it.style.animation = '';
   if (matchMedia('(pointer: coarse)').matches) $('touch').classList.remove('hidden');
 }
 function buildLevelGrid() {
@@ -110,12 +116,29 @@ $('btnResultLevels').onclick = () => { buildLevelGrid(); mode = 'levels'; resetL
 
 function showResult(win, text) {
   mode = 'result'; resultTimer = 0;
-  $('resTitle').textContent = win ? 'Perfect Landing!' : 'Rocket Crashed';
+  $('resTitle').textContent = win ? 'Perfect Landing!' : '';
   $('resTitle').className = win ? 'win' : 'lose';
-  $('resText').textContent = text;
+  $('resText').textContent = win ? text : '';
+  $('resText').classList.toggle('hidden', !win);
+  $('polaroid').classList.toggle('hidden', win || !photo);
+  if (!win && photo) $('polaroidImg').src = photo;
   $('btnNext').classList.toggle('hidden', !(win && LEVELS[levelIdx + 1]));
   $('btnRetry').textContent = win ? 'Play Again' : 'Retry';
   show('result'); $('touch').classList.add('hidden');
+}
+
+/* ---------- Polaroid crash photo ---------- */
+function snapPhoto() {
+  const src = renderer.domElement, c = lander.crash;
+  const p = new THREE.Vector3(c.x, Math.max(c.y, 0.5), 0).project(camera);
+  const side = Math.min(src.width, src.height) * 0.8;
+  let sx = (p.x * 0.5 + 0.5) * src.width - side / 2, sy = (-p.y * 0.5 + 0.5) * src.height - side / 2;
+  sx = Math.max(0, Math.min(src.width - side, sx)); sy = Math.max(0, Math.min(src.height - side, sy));
+  const out = document.createElement('canvas'); out.width = out.height = 480;
+  out.getContext('2d').drawImage(src, sx, sy, side, side, 0, 0, 480, 480);
+  try { photo = out.toDataURL('image/jpeg', 0.9); } catch (e) { photo = null; }
+  const f = $('flash'); f.classList.remove('hidden'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
+  setTimeout(() => f.classList.add('hidden'), 400);
 }
 
 /* ---------- input ---------- */
@@ -134,20 +157,6 @@ for (const b of document.querySelectorAll('#touch button')) {
   b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
 }
 
-/* ---------- HUD ---------- */
-function updateHud() {
-  const l = lander, ang = Math.round(l.angle() * 57.3);
-  $('hAlt').textContent = Math.max(0, l.y - 1.26 - l.H(l.x)).toFixed(1);
-  $('hVy').textContent = l.vy.toFixed(1); $('hVx').textContent = l.vx.toFixed(1);
-  $('hTilt').textContent = ang + '°';
-  $('hTime').textContent = l.time.toFixed(1) + 's';
-  const g = (level.goal.x0 + level.goal.x1) / 2 - l.x;
-  $('hGoal').textContent = (g > 0 ? 'Goal ' + Math.round(g) + ' m →' : '← Goal ' + Math.round(-g) + ' m');
-  const ok = l.safe(), el = $('hSafe');
-  el.textContent = ok ? 'SAFE TO LAND' : (l.vy <= -SAFE_VY ? 'TOO FAST ↓' : Math.abs(l.vx) >= SAFE_VX ? 'TOO FAST →' : 'TILTED');
-  el.className = ok ? 'ok' : 'bad';
-}
-
 /* ---------- main loop ---------- */
 let last = performance.now();
 function frame(now) {
@@ -159,7 +168,7 @@ function frame(now) {
     if (mode === 'playing' && prev !== lander.state) {
       if (lander.state === 'crashed') {
         view.group.visible = false; effects.explode(lander.crash.x, lander.crash.y, lander.crash.water);
-        resultTimer = 0.9; lander.pending = ['crash', lander.crash.reason];
+        resultTimer = 0.45; photo = null; photoDue = 0.3; lander.pending = ['crash', lander.crash.reason];
       } else if (lander.state === 'won') {
         effects.confetti(lander.x, lander.y); resultTimer = 1.1;
         const t = lander.time; lander.pending = ['win', `Landed in ${t.toFixed(1)} seconds.`];
@@ -169,7 +178,6 @@ function frame(now) {
       }
     }
     if (lander.pending && mode === 'playing') { resultTimer -= dt; if (resultTimer <= 0) { const [t, s] = lander.pending; lander.pending = null; showResult(t === 'win', s); } }
-    if (mode === 'playing') updateHud();
   }
   view.sync(lander, clock);
   effects.update(dt); world.update(clock);
@@ -177,6 +185,7 @@ function frame(now) {
   sun.position.set(camTarget.x - 14, camTarget.y + 26, 16); sun.target.position.copy(camTarget);
   sky.update(dt, camera.position);
   renderer.render(scene, camera);
+  if (photoDue > 0) { photoDue -= dt; if (photoDue <= 0) { photoDue = -1; snapPhoto(); } }
   requestAnimationFrame(frame);
 }
 
