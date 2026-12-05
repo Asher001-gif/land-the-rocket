@@ -18,7 +18,7 @@ export const LEVELS = [
     goal: { x0: 16, x1: 20 },           // black & white landing block covers X in [16, 20) - same island as the start
     trees: [[3, -3], [9, -4], [12, -3], [22, -4], [23, -3], [10, 4], [21, 4]],
     // Invisible limits: crossing any of them destroys the rocket. Tune per level.
-    bounds: { minX: -10, maxX: 40, maxY: 32 },
+    bounds: { minX: -40, maxX: 70, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
 ];

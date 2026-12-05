@@ -56,7 +56,7 @@ export class Lander {
   // Invisible walls around the level (set per level in levels.js `bounds`).
   checkBounds() {
     if (this.state !== 'flying') return;
-    const b = this.level.bounds || { minX: -10, maxX: this.level.width + 10, maxY: 32 };
+    const b = this.level.bounds || { minX: -40, maxX: this.level.width + 40, maxY: 60 };
     if (this.y > b.maxY) this.doCrash('Flew too high! The rocket left the safe airspace.');
     else if (this.x < b.minX || this.x > b.maxX) this.doCrash('Flew out of the map!');
   }
