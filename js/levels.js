@@ -105,6 +105,24 @@ export const LEVELS = [
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
   {
+    id: 6,
+    name: 'Hungry Rocket',
+    tagline: 'Run-Eat-Run',
+    width: 106,
+    halfDepth: 4,
+    // Four islands in a row: start island -> two refuel islands (blue pads) -> goal island.
+    heights: fromSegments(106, [[0, 2, 1], [2, 16, 3], [16, 18, 2], [28, 30, 2], [30, 44, 3], [44, 46, 2], [56, 58, 2], [58, 72, 3], [72, 74, 2], [84, 86, 2], [86, 104, 3], [104, 106, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 94, x1: 98 },           // on the FOURTH island
+    // Fuel: the yellow bar at the top of the screen. Thrusting burns `burn` units/s (fast!); at 0 the engine dies.
+    // Stand (landed) on a blue pad to refill `refill` units/s - not instant, but fast enough to be worth the stop.
+    fuel: { max: 100, burn: 14, refill: 22 },
+    fuelPads: [{ x0: 34, x1: 38 }, { x0: 62, x1: 66 }],
+    trees: [[3, -3], [12, -4], [31, -4], [42, -3], [59, -4], [70, -3], [87, -4], [100, -3]],
+    bounds: { minX: -40, maxX: 150, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
     id: 7,
     name: 'Pressure Plate',
     tagline: 'Think outside the box!',

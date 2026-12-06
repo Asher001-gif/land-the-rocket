@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 const C = {
   grass: [0x6cc04a, 0x62b643, 0x74c853], dirt: [0x8a5a35, 0x7f522f], sand: [0xe8d89a, 0xe2d08c],
   stone: [0x8e9aaf], pad: [0xff9f1c, 0xffc15a], white: [0xf5f5f5], black: [0x1b1b1f],
-  trunk: [0x7a4e2b], leaf: [0x2f9e44, 0x37b24d], shallow: [0xe8d89a],
+  trunk: [0x7a4e2b], blue: [0x2e6bff, 0x5aa2ff], leaf: [0x2f9e44, 0x37b24d], shallow: [0xe8d89a],
 };
 
 export function buildWorld(level) {
@@ -22,6 +22,7 @@ export function buildWorld(level) {
         const top = j === h - 1; let col;
         if (top) {
           if (i >= s.x0 && i < s.x1 && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
+          else if (level.fuelPads && level.fuelPads.some((p) => i >= p.x0 && i < p.x1) && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.blue[0] : C.blue[1];
           else if (!moving && i >= g.x0 && i < g.x1 && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
           else col = h <= 1 ? pick(C.sand) : pick(C.grass);
         } else col = h <= 1 || j < 0 ? pick(C.sand) : (j === h - 2 ? pick(C.dirt) : pick(C.stone.concat(C.dirt)));
@@ -101,6 +102,12 @@ export function buildWorld(level) {
       c2.set((i + k) % 2 === 0 ? C.white[0] : C.black[0]); pad.setColorAt(n++, c2);
     }
     pad.receiveShadow = true; goalGroup.add(pad);
+  }
+  // Fuel pads (level.fuelPads): a soft blue beam over each blue pad so it is easy to spot from afar.
+  for (const p of level.fuelPads || []) {
+    const h = level.heights[p.x0], m = new THREE.Mesh(new THREE.BoxGeometry(p.x1 - p.x0 - 0.4, 6, 2.6),
+      new THREE.MeshBasicMaterial({ color: 0x3d8bff, transparent: true, opacity: 0.16, depthWrite: false }));
+    m.position.set((p.x0 + p.x1) / 2, h + 3, 0); group.add(m);
   }
   let goalCur = 0, goalTarget = 0, lastT = null;
 

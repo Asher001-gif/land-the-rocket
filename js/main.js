@@ -223,6 +223,13 @@ function frame(now) {
     if (lander.pending && mode === 'playing') { resultTimer -= dt; if (resultTimer <= 0) { const [t, s] = lander.pending; lander.pending = null; showResult(t === 'win', s); } }
   }
   if (mode !== 'playing') sfx.setThrust(false);   // menus / result screen: engine off
+  { const showFuel = !!level.fuel && mode !== 'menu' && mode !== 'levels', f = $('fuel');
+    f.classList.toggle('hidden', !showFuel);
+    if (showFuel) {
+      const pct = Math.max(0, Math.min(1, lander.fuel / level.fuel.max));
+      $('fuelBar').style.width = (pct * 100).toFixed(1) + '%';
+      f.classList.toggle('low', pct < 0.25); f.classList.toggle('empty', pct <= 0); f.classList.toggle('refill', lander.refueling);
+    } }
   if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
   view.sync(lander, clock);
   effects.update(dt); world.update(clock);

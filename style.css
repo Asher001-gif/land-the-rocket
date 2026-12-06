@@ -75,3 +75,16 @@ h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
 #touch { pointer-events: none; }
 #touch button { pointer-events: auto; }
 #touch button, h1, h2, #intro, #levelTag, #howto { font-family: inherit; }
+
+/* Fuel bar (Level 6 "Run-Eat-Run") */
+#fuel { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px;
+  font-family: 'Lilita One', system-ui, sans-serif; color: #ffd23f; letter-spacing: 1px; text-shadow: 0 2px 0 rgba(0,0,0,.35); pointer-events: none; }
+#fuel.hidden { display: none; }
+#fuelTrack { width: min(46vw, 360px); height: 18px; border: 3px solid #fff; border-radius: 12px; background: rgba(0,0,0,.35); overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+#fuelBar { height: 100%; width: 100%; background: linear-gradient(#ffe36b, #ffc400); border-radius: 8px; }
+#fuel.low #fuelBar { background: linear-gradient(#ff9a6b, #ff4d2e); }
+#fuel.low span { color: #ff6a4d; }
+#fuel.empty #fuelTrack { animation: fuelflash .35s steps(2) infinite; }
+#fuel.refill #fuelBar { background: linear-gradient(#8fd0ff, #3d8bff); }
+#fuel.refill span { color: #7ec0ff; }
+@keyframes fuelflash { 50% { border-color: #ff4d2e; } }

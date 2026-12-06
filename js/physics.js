@@ -25,6 +25,8 @@ export class Lander {
     this.goal = { ...L.goal };                                  // can move on levels with `goalMoves`
     this.goalMoves = (L.goalMoves || []).map((g) => ({ ...g }));
     this.shiftTimer = 0; this.shiftTo = null; this.shifted = null;
+    this.fuel = L.fuel ? L.fuel.max : 0;                        // fuel levels: remaining fuel (0..max)
+    this.refueling = false;
     this.lift = 0; this.padOn = false;                          // switch-gate levels: how far the gate is raised / is the pad pressed
     this.x = (L.start.x0 + L.start.x1) / 2;
     this.y = (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;
@@ -50,6 +52,13 @@ export class Lander {
       if (this.shiftTimer <= 0) { this.shifted = { from: this.goal, to: this.shiftTo }; this.goal = this.shiftTo; this.shiftTo = null; this.shiftTimer = 0; }
     }
     if (this.level.gate && this.state !== 'crashed') this.updateGate(dt);
+    if (this.level.fuel && this.state !== 'crashed') {
+      const F = this.level.fuel;
+      this.refueling = false;
+      if (this.state === 'landed' && !inp.up && this.onFuelPad()) { this.refueling = true; this.fuel = Math.min(F.max, this.fuel + F.refill * dt); }
+      if (this.fuel <= 0) { this.fuel = 0; inp = { ...inp, up: false }; }   // out of fuel: the engine is dead
+      else if (inp.up && !this.grounded0()) this.fuel = Math.max(0, this.fuel - F.burn * dt);
+    }
     if (this.state === 'crashed') return;
     if (this.state === 'toppling') return this.topple(dt);
     if (this.state === 'won') { this.a += (0 - norm(this.a)) * Math.min(1, dt * 10); this.thrusting = false; return; }
@@ -115,6 +124,10 @@ export class Lander {
     }
     if (touch) this.touchdown();
   }
+
+  // ---- fuel levels ----
+  onFuelPad() { return (this.level.fuelPads || []).some((p) => this.x - 0.66 >= p.x0 - 0.05 && this.x + 0.66 <= p.x1 + 0.05); }
+  grounded0() { return this.state === 'toppling' || this.state === 'won'; }
 
   // ---- switch-gate levels ----
   // The pad counts as pressed only while the rocket stands (landed) on it; the gate then rises. Leave it and the gate drops.
@@ -214,6 +227,7 @@ export class Lander {
   }
 
   doCrash(reason, water = false) {
+    if (this.level.fuel && this.fuel <= 0 && water) reason = 'Out of fuel! The rocket dropped into the water. Refill on a blue pad.';
     this.state = 'crashed';
     this.crash = { reason, water, x: this.x, y: Math.max(this.y, water ? 0 : this.y), vx: this.vx, vy: this.vy };
   }
