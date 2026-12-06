@@ -104,4 +104,21 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 70, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+  {
+    id: 7,
+    name: 'Pressure Plate',
+    tagline: 'Think outside the box!',
+    width: 42,
+    halfDepth: 4,
+    heights: fromSegments(42, [[0, 2, 1], [2, 38, 3], [38, 40, 2], [40, 42, 1]]),
+    start: { x0: 4, x1: 7 },
+    goal: { x0: 25, x1: 29 },           // beyond the gate
+    // Switch gate: land on the pad (x 9-12) and the gate rises while you STAY landed on it (openSpeed blocks/s, up to openH).
+    // Take off and the pad turns red and the gate drops (closeSpeed blocks/s). The gate is `top` blocks tall (way off-screen),
+    // but the airspace is higher still (bounds.maxY), so you can also fly OVER it - the intended "outside the box" solution.
+    gate: { x0: 16, x1: 18, top: 50, openH: 7, openSpeed: 1.5, closeSpeed: 2.5, pad: { x0: 9, x1: 12 } },
+    trees: [[3, -3], [14, -4], [21, -3], [23, -4], [33, -4], [35, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 90 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
 ];

@@ -114,14 +114,16 @@ function startPlay() {
 }
 function buildLevelGrid() {
   const grid = $('grid'); grid.innerHTML = '';
-  for (let i = 0; i < 6; i++) {
-    const L = LEVELS[i], card = document.createElement('button');
+  const maxId = Math.max(6, ...LEVELS.map((l) => l.id)), cols = maxId > 6 ? 4 : 3, slots = Math.ceil(maxId / cols) * cols;   // 2 rows always fit small screens
+  grid.style.gridTemplateColumns = `repeat(${cols}, 130px)`;
+  for (let id = 1; id <= slots; id++) {
+    const i = LEVELS.findIndex((l) => l.id === id), L = LEVELS[i], card = document.createElement('button');   // slot N = level with id N
     card.className = 'card' + (L ? '' : ' locked') + (L && i === levelIdx ? ' selected' : '');
     if (L) {
       const done = progress.completed.includes(L.id);
       card.innerHTML = `<b>${L.id}</b><span>${L.name}</span><i>${done ? '★ Cleared' : 'Ready'}</i>`;
       card.onclick = () => { loadLevel(i); mode = 'menu'; show('menu'); };
-    } else { card.innerHTML = `<b>${i + 1}</b><span>Coming soon</span><i>🔒</i>`; card.disabled = true; }
+    } else { card.innerHTML = `<b>${id}</b><span>Coming soon</span><i>🔒</i>`; card.disabled = true; }
     grid.appendChild(card);
   }
 }
@@ -221,6 +223,7 @@ function frame(now) {
     if (lander.pending && mode === 'playing') { resultTimer -= dt; if (resultTimer <= 0) { const [t, s] = lander.pending; lander.pending = null; showResult(t === 'win', s); } }
   }
   if (mode !== 'playing') sfx.setThrust(false);   // menus / result screen: engine off
+  if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
   view.sync(lander, clock);
   effects.update(dt); world.update(clock);
   applyCamera(dt);

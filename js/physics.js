@@ -25,6 +25,7 @@ export class Lander {
     this.goal = { ...L.goal };                                  // can move on levels with `goalMoves`
     this.goalMoves = (L.goalMoves || []).map((g) => ({ ...g }));
     this.shiftTimer = 0; this.shiftTo = null; this.shifted = null;
+    this.lift = 0; this.padOn = false;                          // switch-gate levels: how far the gate is raised / is the pad pressed
     this.x = (L.start.x0 + L.start.x1) / 2;
     this.y = (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;
     this.vx = 0; this.vy = 0; this.a = 0; this.w = 0;
@@ -48,6 +49,7 @@ export class Lander {
       this.shiftTimer -= dt;
       if (this.shiftTimer <= 0) { this.shifted = { from: this.goal, to: this.shiftTo }; this.goal = this.shiftTo; this.shiftTo = null; this.shiftTimer = 0; }
     }
+    if (this.level.gate && this.state !== 'crashed') this.updateGate(dt);
     if (this.state === 'crashed') return;
     if (this.state === 'toppling') return this.topple(dt);
     if (this.state === 'won') { this.a += (0 - norm(this.a)) * Math.min(1, dt * 10); this.thrusting = false; return; }
@@ -95,6 +97,7 @@ export class Lander {
     let touch = false;
     for (let i = 0; i < 2; i++) {
       const [fx, fy] = feet[i], h = this.H(fx);
+      if (this.gateHit(fx, fy)) return this.doCrash('Crashed into the gate!');
       { const c = this.C(fx); if (c && fy > c) return this.doCrash('Crashed into the stone gate! Use the low door.'); }
       if (h === 0) { if (fy < 0) return this.doCrash('Splashdown! The rocket fell into the water.', true); continue; }
       if (fy < h) {
@@ -105,11 +108,25 @@ export class Lander {
     }
     for (const [bx, by] of this.pts(BODY, this.x, this.y, this.a)) {
       const h = this.H(bx);
+      if (this.gateHit(bx, by)) return this.doCrash('Crashed into the gate!');
       { const c = this.C(bx); if (c && by > c) return this.doCrash('Crashed into the stone gate! Use the low door.'); }
       if (h === 0) { if (by < 0) return this.doCrash('Splashdown! The rocket fell into the water.', true); continue; }
       if (by < h) return this.doCrash('The rocket body hit the ground. Land on the engine fins!');
     }
     if (touch) this.touchdown();
+  }
+
+  // ---- switch-gate levels ----
+  // The pad counts as pressed only while the rocket stands (landed) on it; the gate then rises. Leave it and the gate drops.
+  updateGate(dt) {
+    const G = this.level.gate;
+    this.padOn = this.state === 'landed' && this.x >= G.pad.x0 - 0.05 && this.x <= G.pad.x1 + 0.05;
+    this.lift = Math.max(0, Math.min(G.openH, this.lift + (this.padOn ? G.openSpeed : -G.closeSpeed) * dt));
+  }
+  gateHit(x, y) {   // is this point inside the (moving) gate slab?
+    const G = this.level.gate;
+    if (!G || x < G.x0 || x >= G.x1) return false;
+    return y > this.H(G.x0) + this.lift && y < G.top + this.lift;
   }
 
   // ---- tunnel levels (cell grid) ----

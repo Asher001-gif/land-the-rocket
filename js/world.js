@@ -104,6 +104,21 @@ export function buildWorld(level) {
   }
   let goalCur = 0, goalTarget = 0, lastT = null;
 
+  // Switch gate (level.gate): a tall slab that rises while the pad is pressed, plus the red/green pad itself.
+  let gateGroup = null, padMat = null;
+  if (level.gate) {
+    const G = level.gate, base = level.heights[G.x0], h = G.top - base;
+    gateGroup = new THREE.Group();
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(G.x1 - G.x0, h, 3), new THREE.MeshLambertMaterial({ color: 0x8e9aaf }));
+    wall.position.set((G.x0 + G.x1) / 2, base + h / 2, 0); wall.castShadow = wall.receiveShadow = true;
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(G.x1 - G.x0 + 0.2, 0.6, 3.2), new THREE.MeshLambertMaterial({ color: 0xff9f1c }));
+    edge.position.set((G.x0 + G.x1) / 2, base + 0.3, 0);          // gold strip along the bottom edge
+    gateGroup.add(wall, edge); group.add(gateGroup);
+    padMat = new THREE.MeshLambertMaterial({ color: 0xe03a3a });
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(G.pad.x1 - G.pad.x0, 0.12, 3), padMat);
+    pad.position.set((G.pad.x0 + G.pad.x1) / 2, base + 0.06, 0); pad.receiveShadow = true; group.add(pad);
+  }
+
   // Direction arrow lying flat on the ground (level.arrow) pointing towards +X, i.e. towards the goal island.
   let arrowMat = null;
   if (level.arrow) {
@@ -130,6 +145,7 @@ export function buildWorld(level) {
 
   return {
     group,
+    setGate(lift, pressed) { if (gateGroup) { gateGroup.position.y = lift; padMat.color.set(pressed ? 0x3ad05a : 0xe03a3a); } },
     moveGoal(to) { goalTarget = to.x0 - g.x0; },          // slide the goal to a new spot
     resetGoal() { goalCur = goalTarget = 0; goalGroup.position.x = 0; },
     update(t) {
