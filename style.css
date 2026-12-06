@@ -1,6 +1,8 @@
+@font-face { font-family: "Lilita One"; src: url("vendor/fonts/LilitaOne-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Gochi Hand"; src: url("vendor/fonts/GochiHand-Regular.ttf") format("truetype"); font-display: swap; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #cfeaff; touch-action: none;
-  font-family: ui-rounded, "Nunito", "Trebuchet MS", system-ui, sans-serif; color: #fff; }
+  font-family: "Lilita One", ui-rounded, "Trebuchet MS", system-ui, sans-serif; color: #fff; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .hidden { display: none !important; }
 
@@ -17,7 +19,7 @@ h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
 .plate strong { font-size: 30px; } .plate em { font-style: normal; font-weight: 700; opacity: .8; }
 
 /* all menu buttons share one size */
-.btn { width: 240px; height: 60px; border: 0; border-radius: 20px; font: inherit; font-size: 24px; font-weight: 800; color: #fff; cursor: pointer;
+.btn { width: 240px; height: 60px; border: 0; border-radius: 20px; font: inherit; font-size: 26px; font-weight: 400; letter-spacing: 1px; color: #fff; cursor: pointer;
   background: linear-gradient(#58b4ff, #2a7de6); box-shadow: 0 6px 0 #1b58b0, 0 12px 18px rgba(0,0,0,.2); transition: transform .08s, box-shadow .08s, filter .15s; }
 .btn:hover { filter: brightness(1.08); }
 .btn:active { transform: translateY(5px); box-shadow: 0 1px 0 #1b58b0, 0 4px 8px rgba(0,0,0,.2); }
@@ -56,3 +58,20 @@ h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
 #howto { top: auto; bottom: 10px; left: auto; right: 14px; max-width: 48vw; text-align: right; font-size: 12px; font-weight: 700; opacity: .9; padding: 0; }
 #levelTag { position: fixed; top: 12px; right: 14px; z-index: 6; color: #fff; font-size: 13px; font-weight: 800; text-shadow: 0 2px 5px rgba(0,0,0,.55); pointer-events: none; }
 #menu { padding-top: 14vh; }
+
+/* ---------- result screen: photo LEFT, line + buttons RIGHT (sized so nothing is ever cut off) ---------- */
+#result { flex-direction: row; gap: clamp(16px, 5vw, 56px); overflow: auto; }
+#polaroid { flex: none; margin: 0; transform: rotate(-4deg); }
+#polaroid img { width: min(300px, 40vw, calc(100vh - 130px)); }
+#polaroid figcaption { font-family: "Gochi Hand", "Bradley Hand", "Segoe Print", cursive; font-weight: 400; font-size: clamp(20px, 3.4vh + 8px, 30px); padding: 10px 0 4px; text-align: center; }
+#polaroid figcaption.lose { color: #3a3a3a; }          /* dark grey "Mission failed!" */
+#polaroid figcaption.win { color: #1f6b3a; }
+#resSide { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 2vh, 16px); max-width: 46vw; }
+#resSide .btn { width: clamp(130px, 30vw, 240px); height: clamp(44px, 9vh, 60px); font-size: clamp(20px, 4vh, 26px); }
+#resLine { margin: 0 0 4px; max-width: 100%; font-family: "Gochi Hand", cursive; font-weight: 400; font-size: clamp(20px, 4.2vh + 6px, 32px); line-height: 1.1; color: #fff;
+  text-shadow: 0 3px 0 #1b5fb8, 0 6px 14px rgba(0,0,0,.3); animation: lineDrop .55s cubic-bezier(.2,1.5,.4,1) .15s both; }
+@keyframes lineDrop { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+#result p { font-size: inherit; }
+#touch { pointer-events: none; }
+#touch button { pointer-events: auto; }
+#touch button, h1, h2, #intro, #levelTag, #howto { font-family: inherit; }

@@ -5,6 +5,7 @@ import { createSky, HORIZON } from './sky.js';
 import { loadRocketGeometry, RocketView } from './rocket.js';
 import { Lander } from './physics.js';
 import { Effects } from './effects.js';
+import { LOSE_LINES, WIN_LINES, randomLine } from './lines.js';
 
 const $ = (id) => document.getElementById(id);
 const screens = { menu: $('menu'), levels: $('levels'), result: $('result') };
@@ -20,7 +21,7 @@ function applyDevice() {
   document.body.classList.toggle('touch', isTouch);
   const portrait = innerHeight > innerWidth;
   $('howto').innerHTML = isTouch
-    ? 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Hold the rocket to thrust &nbsp;·&nbsp; Land on the black &amp; white block' + (portrait ? '<br>Turn your phone sideways (landscape) for the best view' : '')
+    ? 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Land on the black &amp; white block' + (portrait ? '<br>Turn your phone sideways (landscape) for the best view' : '')
     : 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Land on the black &amp; white block';
   if (!isTouch) $('touch').classList.add('hidden');
 }
@@ -130,20 +131,24 @@ $('btnResultLevels').onclick = () => { buildLevelGrid(); mode = 'levels'; resetL
 
 function showResult(win, text) {
   mode = 'result'; resultTimer = 0;
-  $('resTitle').textContent = win ? 'Perfect Landing!' : '';
-  $('resTitle').className = win ? 'win' : 'lose';
-  $('resText').textContent = win ? text : '';
-  $('resText').classList.toggle('hidden', !win);
-  $('polaroid').classList.toggle('hidden', win || !photo);
-  if (!win && photo) $('polaroidImg').src = photo;
-  $('btnNext').classList.toggle('hidden', !(win && LEVELS[levelIdx + 1]));
-  $('btnRetry').textContent = win ? 'Play Again' : 'Retry';
+  const cap = $('polaroidCap');
+  cap.textContent = win ? 'Perfect Victory!' : 'Mission failed!';
+  cap.className = win ? 'win' : 'lose';
+  $('polaroid').classList.toggle('hidden', !photo);
+  if (photo) { $('polaroidImg').src = photo; const p = $('polaroid'); p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; }
+  const line = $('resLine'); line.textContent = randomLine(win ? WIN_LINES : LOSE_LINES);
+  line.style.animation = 'none'; void line.offsetWidth; line.style.animation = '';
+  const hasNext = win && !!LEVELS[levelIdx + 1];
+  $('btnNext').classList.toggle('hidden', !hasNext);
+  $('btnRetry').textContent = 'Retry';
+  // win: Next + Retry (Menu only appears when there is no next level, so there's always a way out); lose: Retry + Menu
+  $('btnResultLevels').classList.toggle('hidden', win && hasNext);
   show('result'); $('touch').classList.add('hidden');
 }
 
-/* ---------- Polaroid crash photo ---------- */
+/* ---------- Polaroid photo (crash or win) ---------- */
 function snapPhoto() {
-  const src = renderer.domElement, c = lander.crash;
+  const src = renderer.domElement, c = lander.crash || { x: lander.x, y: lander.y };
   const p = new THREE.Vector3(c.x, Math.max(c.y, 0.5), 0).project(camera);
   const side = Math.min(src.width, src.height) * 0.8;
   let sx = (p.x * 0.5 + 0.5) * src.width - side / 2, sy = (-p.y * 0.5 + 0.5) * src.height - side / 2;
@@ -156,7 +161,8 @@ function snapPhoto() {
 }
 
 /* ---------- input ---------- */
-// Press and hold the rocket itself (finger or mouse) to fire the thrusters.
+// Touch/pen: press and hold ANYWHERE on the screen to thrust (the ◀ ▶ buttons sit above the canvas, so they never trigger it).
+// Mouse on desktop keeps the old behaviour: hold the rocket itself (keyboard is the main control there).
 let rocketPointer = null;
 function onRocket(e) {
   const r = renderer.domElement.getBoundingClientRect();
@@ -165,7 +171,8 @@ function onRocket(e) {
   return Math.hypot(e.clientX - sx, e.clientY - sy) < Math.max(70, r.height * 0.14);
 }
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (mode !== 'playing' || rocketPointer !== null || !onRocket(e)) return;
+  if (mode !== 'playing' || rocketPointer !== null) return;
+  if (e.pointerType === 'mouse' && !isTouch && !onRocket(e)) return;
   rocketPointer = e.pointerId; touch.up = true; e.preventDefault();
 });
 const release = (e) => { if (e.pointerId === rocketPointer) { rocketPointer = null; touch.up = false; } };
@@ -198,7 +205,7 @@ function frame(now) {
         view.group.visible = false; effects.explode(lander.crash.x, lander.crash.y, lander.crash.water);
         resultTimer = 0.45; photo = null; photoDue = 0.3; lander.pending = ['crash', lander.crash.reason];
       } else if (lander.state === 'won') {
-        effects.confetti(lander.x, lander.y); resultTimer = 1.1;
+        effects.confetti(lander.x, lander.y); resultTimer = 1.1; photo = null; photoDue = 0.45;
         const t = lander.time; lander.pending = ['win', `Landed in ${t.toFixed(1)} seconds.`];
         if (!progress.completed.includes(level.id)) progress.completed.push(level.id);
         if (!progress.best[level.id] || t < progress.best[level.id]) progress.best[level.id] = t;

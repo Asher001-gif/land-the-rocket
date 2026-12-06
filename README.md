@@ -9,10 +9,15 @@ A low-poly, voxel-style 2.5D side-scroller. Fly the rocket from the start pad an
 | `↑` (or `W` / `Space`) | Thrust (unlimited) |
 | `R` | Restart · `Esc` back to menu |
 
-Phones and tablets are detected automatically: ◀ ▶ buttons appear on screen and you press and hold the rocket itself to thrust (clicking and holding the rocket with a mouse works too). Best played in landscape. There is no HUD: only a how-to-play line on the home screen, and a "Level 1 / Try to land!" intro when you press Play. Crashing snaps a Polaroid-style photo captioned "Mission failed!".
+Phones and tablets are detected automatically: ◀ ▶ buttons appear on screen and you press and hold **anywhere else on the screen** to thrust (on desktop with a mouse, clicking and holding the rocket works too). Best played in landscape. There is no HUD: only a how-to-play line on the home screen, and a "Level 1 / Try to land!" intro when you press Play. Crashing snaps a Polaroid-style photo captioned "Mission failed!" and winning snaps one captioned "Perfect Victory!" (photo on the left, buttons on the right), plus a random humor line.
 
 ## Landing rules
 Land upright on both fins. If the rocket leans too far (more than ~20°) or only one fin is on solid ground, it loses balance and tips over; if the top of the rocket touches the ground it is destroyed. Falling faster than ~15 units per second also crashes it. Water and walls crash it too.
+
+## ⚠️ Important rules (read before changing anything)
+1. **Trees must NEVER block the player's view of the rocket.** They are decoration only and always sit on the far side of the flight plane (behind the rocket, away from the camera). `world.js` enforces this automatically, but keep it in mind for every level and camera angle.
+2. **Never make a new level without the author's permission.**
+3. **Humor lines are written only by the author.** `js/lines.js` holds the random lose/win lines; never invent or edit them without being given them.
 
 ## Run it
 It uses ES modules, so serve the folder (opening `index.html` directly won't work):
@@ -22,13 +27,15 @@ It uses ES modules, so serve the folder (opening `index.html` directly won't wor
 or enable **GitHub Pages** (Settings → Pages → Deploy from branch → `main` / root).
 
 ## Project layout
+- `js/lines.js` – the author's random crash/win humor lines
 - `js/levels.js` – level data (column heights, start/goal blocks, camera angle/roll per level)
 - `js/world.js` – builds voxel terrain, water, trees, goal beacon
 - `js/physics.js` – lander physics and landing rules
 - `js/rocket.js`, `js/effects.js` – rocket model + flame, particles/explosions
 - `js/sky.js` – sky gradient and drifting block clouds
 - `assets/Space_rocket.blend` – source rocket; `assets/rocket.json` is the mesh converted for the web
+- `vendor/fonts/` – Lilita One (buttons/text) and Gochi Hand (photo caption/lines), both SIL OFL, licenses included
 - `vendor/` – three.js (MIT)
 
 ## Adding a level
-Add an entry to `LEVELS` in `js/levels.js`. Set `camera.roll` (radians) or a different `offset` for tricks like the "Disoriented" level.
+**Only with the author's permission.** Add an entry to `LEVELS` in `js/levels.js`. Set `camera.roll` (radians) or a different `offset` for tricks like the "Disoriented" level.

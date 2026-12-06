@@ -37,8 +37,11 @@ export function buildWorld(level) {
     for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) if (land(i + di, k + dk)) near = true;
     if (near) add(i + 0.5, -1.1, k, C.shallow[0]);
   }
-  // Voxel trees (decoration, off the flight plane)
-  for (const [tx, tk] of level.trees || []) {
+  // Voxel trees (decoration). IMPORTANT: trees must NEVER block the player's view of the rocket,
+  // so they are always forced onto the far side of the flight plane (behind the rocket, away from the camera).
+  const far = level.camera.offset[2] >= 0 ? -1 : 1;
+  for (const [tx, tk0] of level.trees || []) {
+    const tk = far * Math.max(2, Math.abs(tk0));
     const base = level.heights[tx]; if (!base) continue;
     for (let t = 0; t < 3; t++) add(tx + 0.5, base + t + 0.5, tk, C.trunk[0]);
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {

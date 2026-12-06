@@ -31,17 +31,19 @@
 <!-- Level intro text (fades out after Play) -->
 <div id="intro" class="hidden"><strong id="introLevel"></strong><small id="introTag"></small></div>
 
-<!-- Win / crash -->
+<!-- Win / crash: photo on the left, line + buttons on the right -->
 <div id="result" class="screen hidden">
-  <h2 id="resTitle"></h2><p id="resText"></p>
-  <figure id="polaroid" class="hidden"><img id="polaroidImg" alt="Crash photo"><figcaption>Mission failed!</figcaption></figure>
-  <button class="btn" id="btnNext">Next Level</button>
-  <button class="btn" id="btnRetry">Retry</button>
-  <button class="btn" id="btnResultLevels">Level</button>
+  <figure id="polaroid" class="hidden"><img id="polaroidImg" alt="Result photo"><figcaption id="polaroidCap"></figcaption></figure>
+  <div id="resSide">
+    <p id="resLine"></p>
+    <button class="btn" id="btnNext">Next</button>
+    <button class="btn" id="btnRetry">Retry</button>
+    <button class="btn" id="btnResultLevels">Menu</button>
+  </div>
 </div>
 <div id="flash" class="hidden"></div>
 
-<!-- Touch controls (phones/tablets): rotate buttons; hold the rocket itself to thrust -->
+<!-- Touch controls (phones/tablets): rotate buttons; tap anywhere else to thrust -->
 <div id="touch" class="hidden">
   <button data-k="left">◀</button><button data-k="right">▶</button>
 </div>
