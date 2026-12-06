@@ -19,16 +19,19 @@ jobs:
       # itch.io needs index.html at the root of the zip.
       - name: Assemble dist
         run: |
-          mkdir -p dist/assets
+          mkdir -p dist/assets/audio
           cp index.html style.css dist/
           cp -r js vendor dist/
           cp assets/rocket.json dist/assets/
+          cp assets/audio/*.mp3 dist/assets/audio/
           test -f dist/index.html
           test -f dist/style.css
           test -f dist/js/main.js
           test -f dist/vendor/three.module.js
           test -f dist/vendor/three.core.js
           test -f dist/assets/rocket.json
+          test -f dist/assets/audio/thrust.mp3
+          test -f dist/assets/audio/explosion.mp3
 
       # Download "Land The Rocket" from the run's Artifacts and upload it to itch.io (HTML5, "played in browser").
       - name: Upload Zip for Itch.io
