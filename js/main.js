@@ -5,6 +5,7 @@ import { createSky, HORIZON } from './sky.js';
 import { loadRocketGeometry, RocketView } from './rocket.js';
 import { Lander } from './physics.js';
 import { Effects } from './effects.js';
+import { Sfx } from './audio.js';
 import { LOSE_LINES, WIN_LINES, randomLine } from './lines.js';
 
 const $ = (id) => document.getElementById(id);
@@ -43,6 +44,7 @@ sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 const sky = createSky(scene);
 const effects = new Effects(scene);
+const sfx = new Sfx();
 
 /* ---------- game state ---------- */
 let mode = 'menu', levelIdx = 0, level, world, lander, view, rocketGeo;
@@ -199,10 +201,12 @@ function frame(now) {
   if (mode === 'playing' || mode === 'result') {
     const prev = lander.state;
     lander.update(dt, { left: keys.left || touch.left, right: keys.right || touch.right, up: keys.up || touch.up });
-    if (lander.thrusting && lander.state === 'flying') effects.exhaust(lander);
+    const firing = lander.thrusting && lander.state === 'flying';
+    sfx.setThrust(mode === 'playing' && firing);
+    if (firing) effects.exhaust(lander);
     if (mode === 'playing' && prev !== lander.state) {
       if (lander.state === 'crashed') {
-        view.group.visible = false; effects.explode(lander.crash.x, lander.crash.y, lander.crash.water);
+        view.group.visible = false; sfx.explode(); effects.explode(lander.crash.x, lander.crash.y, lander.crash.water);
         resultTimer = 0.45; photo = null; photoDue = 0.3; lander.pending = ['crash', lander.crash.reason];
       } else if (lander.state === 'won') {
         effects.confetti(lander.x, lander.y); resultTimer = 1.1; photo = null; photoDue = 0.45;
@@ -214,6 +218,7 @@ function frame(now) {
     }
     if (lander.pending && mode === 'playing') { resultTimer -= dt; if (resultTimer <= 0) { const [t, s] = lander.pending; lander.pending = null; showResult(t === 'win', s); } }
   }
+  if (mode !== 'playing') sfx.setThrust(false);   // menus / result screen: engine off
   view.sync(lander, clock);
   effects.update(dt); world.update(clock);
   applyCamera(dt);

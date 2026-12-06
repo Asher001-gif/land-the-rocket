@@ -39,3 +39,8 @@ or enable **GitHub Pages** (Settings → Pages → Deploy from branch → `main`
 
 ## Adding a level
 **Only with the author's permission.** Add an entry to `LEVELS` in `js/levels.js`. Set `camera.roll` (radians) or a different `offset` for tricks like the "Disoriented" level.
+
+## Sound
+- `assets/audio/thrust.mp3` plays while the up button / thrust is held. The first ~1s is the engine start; if thrust is held past the clip's end it keeps looping from the 1-second mark, with the next segment overlapping and cross-fading so the loop is seamless.
+- `assets/audio/explosion.mp3` plays on every crash.
+- Audio is unlocked on the first key press / tap (browser autoplay rules). Code lives in `js/audio.js`.

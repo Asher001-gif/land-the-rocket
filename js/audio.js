@@ -1,0 +1,113 @@
+/* Sound effects (Web Audio).
+ *  - Rocket thrust: plays the whole clip from the start (the first ~1s is the engine "ignition").
+ *    If the player keeps thrusting past the end of the clip, it keeps going by looping from the 1-second mark
+ *    (skipping the ignition part). The next segment is started a little BEFORE the current one ends and the
+ *    two overlap with an equal-power cross-fade, so the loop transition is smooth (no gap, no click).
+ *  - Explosion: one-shot on crash.
+ * Browsers only allow audio after a user gesture, so the context is unlocked on the first key press / tap. */
+
+const THRUST_URL = 'assets/audio/thrust.mp3';
+const EXPLOSION_URL = 'assets/audio/explosion.mp3';
+const LOOP_START = 1.0;      // seconds: where the loop restarts (skips the starting part)
+const XFADE = 0.45;          // seconds of overlap between consecutive segments
+const THRUST_VOL = 0.6, EXPLOSION_VOL = 0.9;
+
+export class Sfx {
+  constructor() {
+    this.ctx = null; this.buf = {}; this.raw = {};
+    this.want = false;       // should the thrust sound be playing right now?
+    this.thrust = null;      // active thrust playback { master, segs: [{src, gain, start, end}], nextStart }
+    this._fetch('thrust', THRUST_URL); this._fetch('explosion', EXPLOSION_URL);
+    const unlock = () => this.unlock();
+    for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlock, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) this.ctx.suspend(); else this.ctx.resume();
+    });
+  }
+
+  _fetch(name, url) {   // download now (no gesture needed); decode once the context exists
+    this.raw[name] = fetch(url).then((r) => r.arrayBuffer()).catch(() => null);
+  }
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      for (const name of Object.keys(this.raw)) {
+        this.raw[name].then((ab) => ab && new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej)))
+          .then((b) => { if (b) this.buf[name] = b; }).catch(() => { /* sound just stays off */ });
+      }
+    }
+    if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume();
+  }
+
+  /* Call every frame with whether the engine is firing. */
+  setThrust(on) {
+    this.want = on;
+    if (!this.ctx || !this.buf.thrust) return;
+    if (on && !this.thrust) this._startThrust();
+    else if (!on && this.thrust) this._stopThrust();
+    else if (on && this.thrust) this._keepScheduled();
+  }
+
+  _segment(t, offset, fadeIn) {
+    const ctx = this.ctx, b = this.buf.thrust, T = this.thrust;
+    const src = ctx.createBufferSource(), gain = ctx.createGain();
+    src.buffer = b; src.connect(gain); gain.connect(T.master);
+    const dur = b.duration - offset, seg = { src, gain, start: t, end: t + dur };
+    if (fadeIn) {   // equal-power fade in over XFADE
+      const c = new Float32Array(32).map((_, i) => Math.sin((i / 31) * Math.PI / 2));
+      gain.gain.setValueAtTime(0, t); gain.gain.setValueCurveAtTime(c, t, XFADE);
+    }
+    src.start(t, offset);
+    T.segs.push(seg);
+    return seg;
+  }
+
+  _fadeOutSeg(seg) {   // equal-power fade out over the last XFADE of the segment
+    const c = new Float32Array(32).map((_, i) => Math.cos((i / 31) * Math.PI / 2));
+    seg.gain.gain.setValueCurveAtTime(c, seg.end - XFADE, XFADE);
+  }
+
+  _startThrust() {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0, now); master.gain.linearRampToValueAtTime(THRUST_VOL, now + 0.02);
+    master.connect(ctx.destination);
+    this.thrust = { master, segs: [] };
+    const first = this._segment(now + 0.005, 0, false);    // whole clip, including the start
+    this._queueNext(first);    // second segment is already lined up; _keepScheduled adds more as each one starts
+  }
+
+  _queueNext(prev) {   // next segment begins XFADE before `prev` ends, from the loop point
+    const t = prev.end - XFADE;
+    this._fadeOutSeg(prev);
+    return this._segment(t, LOOP_START, true);
+  }
+
+  _keepScheduled() {   // once the newest segment has started playing, line up the one after it
+    const T = this.thrust, now = this.ctx.currentTime;
+    T.segs = T.segs.filter((s) => s.end > now);
+    const last = T.segs[T.segs.length - 1];
+    if (last && last.start <= now) this._queueNext(last);
+  }
+
+  _stopThrust() {
+    const T = this.thrust, ctx = this.ctx, now = ctx.currentTime;
+    this.thrust = null;
+    T.master.gain.cancelScheduledValues(now);
+    T.master.gain.setValueAtTime(T.master.gain.value, now);
+    T.master.gain.linearRampToValueAtTime(0, now + 0.12);
+    for (const s of T.segs) { try { s.src.stop(now + 0.15); } catch (e) { /* not started yet */ } }
+    setTimeout(() => { try { T.master.disconnect(); } catch (e) { /* ignore */ } }, 300);
+  }
+
+  explode() {
+    if (!this.ctx || !this.buf.explosion) return;
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = this.buf.explosion; g.gain.value = EXPLOSION_VOL;
+    src.connect(g); g.connect(this.ctx.destination); src.start();
+  }
+}
