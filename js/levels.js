@@ -21,4 +21,38 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 70, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+  {
+    id: 2,
+    name: 'Island Hop',
+    tagline: 'Warm up!',
+    width: 58,
+    halfDepth: 4,
+    // Start island (x 0-20), open water, then the goal island (x 32-56).
+    heights: fromSegments(58, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [32, 34, 2], [34, 54, 3], [54, 56, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 42, x1: 46 },           // on the OTHER island
+    arrow: { x: 10.5, z: 0.4 },          // flat glowing arrow on the start island pointing (+X) towards the goal island
+    trees: [[3, -3], [12, -4], [16, -3], [35, -4], [38, -3], [50, -4], [52, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
+    id: 3,
+    name: 'The Gate',
+    tagline: 'Adjusting Piece',
+    width: 62,
+    halfDepth: 4,
+    // Start island (x 0-20) -> water -> a small rock islet carrying a TALL stone gate (x 26-30) -> water -> goal island (x 38-60).
+    heights: fromSegments(62, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [26, 30, 3], [38, 40, 2], [40, 58, 3], [58, 60, 1]]),
+    // The gate: solid stone from `ceil` upwards to `wallTop` over these columns. The ONLY way through is the low door
+    // underneath (between the islet's ground and the stone above). Flying over the top is impossible: the wall is taller
+    // than the airspace limit (bounds.maxY), so going high crashes the rocket.
+    ceil: fromSegments(62, [[26, 30, 10]]),
+    wallTop: 36,
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 46, x1: 50 },
+    trees: [[3, -3], [12, -4], [16, -3], [41, -4], [43, -3], [54, -4], [56, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 33 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
 ];

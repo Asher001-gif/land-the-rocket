@@ -29,6 +29,14 @@ export function buildWorld(level) {
       }
     }
   }
+  // Stone gate (levels with `ceil`): solid stone from the door's top edge up to `wallTop`, only 3 blocks deep so the
+  // rocket stays visible. Open underneath = the door. A gold lintel row marks the door's top edge.
+  if (level.ceil) {
+    for (let i = 0; i < W; i++) {
+      const c = level.ceil[i]; if (!c) continue;
+      for (let k = -1; k <= 1; k++) for (let j = c; j < (level.wallTop || 36); j++) add(i + 0.5, j + 0.5, k, j === c ? C.pad[0] : pick(C.stone));
+    }
+  }
   // Pale shallows under the water around the island
   const land = (i, k) => i >= 0 && i < W && Math.abs(k) <= K && level.heights[i] > 0;
   for (let i = -2; i < W + 2; i++) for (let k = -K - 2; k <= K + 2; k++) {
@@ -67,6 +75,21 @@ export function buildWorld(level) {
   beam.position.set((g.x0 + g.x1) / 2, level.heights[g.x0] + 8, 0);
   group.add(beam);
 
+  // Direction arrow lying flat on the ground (level.arrow) pointing towards +X, i.e. towards the goal island.
+  let arrowMat = null;
+  if (level.arrow) {
+    arrowMat = new THREE.MeshBasicMaterial({ color: 0xffd23f });
+    const ay = level.heights[Math.floor(level.arrow.x)] + 0.07, cells = [];
+    for (let dx = 0; dx < 5; dx++) cells.push([dx, 0]);                        // shaft
+    for (let dz = -2; dz <= 2; dz++) cells.push([5, dz]);                      // head, widest part
+    for (let dz = -1; dz <= 1; dz++) cells.push([6, dz]);
+    cells.push([7, 0]);                                                        // tip
+    const geo = new THREE.BoxGeometry(1, 0.14, 1);
+    for (const [dx, dz] of cells) {
+      const m = new THREE.Mesh(geo, arrowMat); m.position.set(level.arrow.x + dx, ay, level.arrow.z + dz); group.add(m);
+    }
+  }
+
   // Water: a lively low-poly inner sea plus a huge flat ocean to the horizon
   const waterMat = new THREE.MeshLambertMaterial({ color: 0x2f86dc, flatShading: true, transparent: true, opacity: 0.86 });
   const inner = new THREE.PlaneGeometry(240, 240, 80, 80); inner.rotateX(-Math.PI / 2);
@@ -79,6 +102,7 @@ export function buildWorld(level) {
   return {
     group,
     update(t) {
+      if (arrowMat) arrowMat.color.setHSL(0.13, 1, 0.5 + 0.12 * Math.sin(t * 5));   // gentle pulse
       const p = inner.attributes.position.array;
       for (let i = 0; i < p.length; i += 3) p[i + 1] = Math.sin(base[i] * 0.45 + t * 1.4) * 0.07 + Math.cos(base[i + 2] * 0.5 + t * 1.1) * 0.07;
       inner.attributes.position.needsUpdate = true;

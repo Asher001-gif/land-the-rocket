@@ -40,6 +40,11 @@ or enable **GitHub Pages** (Settings → Pages → Deploy from branch → `main`
 ## Adding a level
 **Only with the author's permission.** Add an entry to `LEVELS` in `js/levels.js`. Set `camera.roll` (radians) or a different `offset` for tricks like the "Disoriented" level.
 
+## Levels
+1. **First Flight** – "Try to land!" (same island).
+2. **Island Hop** – "Warm up!" The goal is on another island; a glowing arrow on the start island points the way.
+3. **The Gate** – "Adjusting Piece". The goal is on another island, with a tall stone gate on a rock islet in between. The only way through is the low door under the gate; going over the top is impossible (the gate is taller than the airspace limit, so flying that high crashes). Levels can use `ceil` (+ `wallTop`) in `js/levels.js` for this.
+
 ## Sound
 - `assets/audio/thrust.mp3` plays while the up button / thrust is held. The first ~1s is the engine start; if thrust is held past the clip's end it keeps looping from the 1-second mark, with the next segment overlapping and cross-fading so the loop is seamless.
 - `assets/audio/explosion.mp3` plays on every crash.

@@ -15,6 +15,9 @@ export class Lander {
 
   H(x) { const i = Math.floor(x); return i < 0 || i >= this.level.width ? 0 : this.level.heights[i]; }
 
+  // Bottom of the solid stone overhead at column x (0 = nothing overhead). Used by levels with a gate/door.
+  C(x) { const i = Math.floor(x), c = this.level.ceil; return !c || i < 0 || i >= this.level.width ? 0 : c[i]; }
+
   reset() {
     const L = this.level;
     this.x = (L.start.x0 + L.start.x1) / 2;
@@ -82,6 +85,7 @@ export class Lander {
     let touch = false;
     for (let i = 0; i < 2; i++) {
       const [fx, fy] = feet[i], h = this.H(fx);
+      { const c = this.C(fx); if (c && fy > c) return this.doCrash('Crashed into the stone gate! Use the low door.'); }
       if (h === 0) { if (fy < 0) return this.doCrash('Splashdown! The rocket fell into the water.', true); continue; }
       if (fy < h) {
         if (pfeet[i][1] >= h - 0.001) touch = true;                 // came down onto the top of a block
@@ -91,6 +95,7 @@ export class Lander {
     }
     for (const [bx, by] of this.pts(BODY, this.x, this.y, this.a)) {
       const h = this.H(bx);
+      { const c = this.C(bx); if (c && by > c) return this.doCrash('Crashed into the stone gate! Use the low door.'); }
       if (h === 0) { if (by < 0) return this.doCrash('Splashdown! The rocket fell into the water.', true); continue; }
       if (by < h) return this.doCrash('The rocket body hit the ground. Land on the engine fins!');
     }
