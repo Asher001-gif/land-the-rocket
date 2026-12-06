@@ -63,6 +63,7 @@ export class Lander {
     for (let s = 0; s < n && this.state === 'flying'; s++) this.sub(h, inp);
 
     this.checkBounds();
+    this.checkNearGoal();
   }
 
   // Invisible walls around the level (set per level in levels.js `bounds`).
@@ -139,6 +140,17 @@ export class Lander {
     this.y = hl + FOOT_Y; this.vx = 0; this.vy = 0; this.w = 0;
     this.state = 'landed';
     this.checkGoal(hl);
+  }
+
+  // Levels with `goalMoves`: the moment the rocket is about to touch down on the goal (close above it, descending),
+  // the goal slips away before the player can land - so nobody can relax thinking they've won.
+  checkNearGoal() {
+    if (this.state !== 'flying' || !this.goalMoves.length || this.shiftTimer) return;
+    const g = this.goal, surf = g.y !== undefined ? g.y : this.H(g.x0);
+    const above = this.y - FOOT_Y - surf;
+    if (this.vy < 0 && above < 2.5 && above > -0.5 && this.x > g.x0 - 0.5 && this.x < g.x1 + 0.5) {
+      this.shiftTo = this.goalMoves.shift(); this.shiftTimer = 0.12;
+    }
   }
 
   // Landed on the goal block? Normal levels: win. Levels with `goalMoves`: the goal slides away instead (a fake win).
