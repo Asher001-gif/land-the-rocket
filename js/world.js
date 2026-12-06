@@ -18,15 +18,18 @@ export function buildWorld(level) {
   for (let i = 0; i < W; i++) {
     const h = level.heights[i]; if (!h) continue;
     for (let k = -K; k <= K; k++) {
-      for (let j = Math.max(-2, h - 4); j <= h - 1; j++) {
+      const W2 = level.wall, inWall = W2 && i >= W2.x0 && i < W2.x1;
+      if (inWall && Math.abs(k) > 1) { for (let j = Math.max(-2, W2.ground - 4); j < W2.ground; j++) add(i + 0.5, j + 0.5, k, j === W2.ground - 1 ? pick(C.grass) : pick(C.dirt)); continue; }   // island ground beside the wall
+      for (let j = inWall ? -2 : Math.max(-2, h - 4); j <= h - 1; j++) {
         const top = j === h - 1; let col;
-        if (top) {
+        if (inWall) col = top ? C.pad[0] : pick(C.stone);                    // wall: stone, gold edge under the hole
+        else if (top) {
           if (i >= s.x0 && i < s.x1 && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
           else if (level.fuelPads && level.fuelPads.some((p) => i >= p.x0 && i < p.x1) && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.blue[0] : C.blue[1];
           else if (!moving && i >= g.x0 && i < g.x1 && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
           else col = h <= 1 ? pick(C.sand) : pick(C.grass);
         } else col = h <= 1 || j < 0 ? pick(C.sand) : (j === h - 2 ? pick(C.dirt) : pick(C.stone.concat(C.dirt)));
-        if (!top && j >= 0 && h > 1) col = pick(C.dirt);
+        if (!top && j >= 0 && h > 1 && !inWall) col = pick(C.dirt);
         add(i + 0.5, j + 0.5, k, col);
       }
     }

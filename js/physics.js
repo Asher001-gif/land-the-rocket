@@ -107,7 +107,7 @@ export class Lander {
     for (let i = 0; i < 2; i++) {
       const [fx, fy] = feet[i], h = this.H(fx);
       if (this.gateHit(fx, fy)) return this.doCrash('Crashed into the gate!');
-      { const c = this.C(fx); if (c && fy > c) return this.doCrash('Crashed into the stone gate! Use the low door.'); }
+      { const c = this.C(fx); if (c && fy > c) return this.doCrash(this.level.wall ? 'Crashed into the wall! Aim for the square hole.' : 'Crashed into the stone gate! Use the low door.'); }
       if (h === 0) { if (fy < 0) return this.doCrash('Splashdown! The rocket fell into the water.', true); continue; }
       if (fy < h) {
         if (pfeet[i][1] >= h - 0.001) touch = true;                 // came down onto the top of a block
@@ -118,7 +118,7 @@ export class Lander {
     for (const [bx, by] of this.pts(BODY, this.x, this.y, this.a)) {
       const h = this.H(bx);
       if (this.gateHit(bx, by)) return this.doCrash('Crashed into the gate!');
-      { const c = this.C(bx); if (c && by > c) return this.doCrash('Crashed into the stone gate! Use the low door.'); }
+      { const c = this.C(bx); if (c && by > c) return this.doCrash(this.level.wall ? 'Crashed into the wall! Aim for the square hole.' : 'Crashed into the stone gate! Use the low door.'); }
       if (h === 0) { if (by < 0) return this.doCrash('Splashdown! The rocket fell into the water.', true); continue; }
       if (by < h) return this.doCrash('The rocket body hit the ground. Land on the engine fins!');
     }
@@ -228,6 +228,8 @@ export class Lander {
 
   doCrash(reason, water = false) {
     if (this.level.fuel && this.fuel <= 0 && water) reason = 'Out of fuel! The rocket dropped into the water. Refill on a blue pad.';
+    const Wl = this.level.wall;
+    if (Wl && !water && /side of a block|body hit the ground/.test(reason) && this.x > Wl.x0 - 2 && this.x < Wl.x1 + 2) reason = 'Crashed into the wall! Aim for the square hole.';
     this.state = 'crashed';
     this.crash = { reason, water, x: this.x, y: Math.max(this.y, water ? 0 : this.y), vx: this.vx, vy: this.vy };
   }

@@ -6,24 +6,6 @@ function fromSegments(width, segments) {
   return h;
 }
 
-// Square ring tunnel carved into a block of rock (level 4). Cells are 1x1 in the X/Y plane; solid(i, j) = rock.
-// Corridor is `corr` blocks wide all the way round, with a solid `inner` block in the middle.
-function ringTunnel(border, corr, inner) {
-  const n = 2 * border + 2 * corr + inner, a = border + corr, b = a + inner;
-  const rows = [];
-  for (let j = 0; j < n; j++) {
-    const row = new Uint8Array(n);
-    for (let i = 0; i < n; i++) {
-      const inOuter = i >= border && i < n - border && j >= border && j < n - border;
-      const inInner = i >= a && i < b && j >= a && j < b;
-      row[i] = inOuter && !inInner ? 0 : 1;
-    }
-    rows.push(row);
-  }
-  return { w: n, h: n, innerTop: b, solid: (i, j) => (i < 0 || j < 0 || i >= n || j >= n ? 1 : rows[j][i]) };
-}
-const RING = ringTunnel(3, 5, 16);   // 32 x 32 blocks; floor of the bottom corridor is at y=3, top of the inner block at y=24
-
 export const LEVELS = [
   {
     id: 1,
@@ -77,17 +59,20 @@ export const LEVELS = [
     id: 4,
     name: 'Tight Squeeze',
     tagline: 'Ring of Rocket',
-    width: RING.w,
+    width: 40,
     halfDepth: 4,
-    heights: new Array(RING.w).fill(0),
-    grid: RING,                          // tunnel levels use a cell grid instead of column heights
-    // Start on the floor of the bottom corridor, land on top of the inner block (floor of the top corridor).
-    // The ring has two ways round - left or right - and both are 5 blocks wide: use tiny tilt corrections.
-    start: { x0: 14, x1: 17, y: 3 },
-    goal: { x0: 14, x1: 18, y: RING.innerTop },
-    beamH: 4.5,
-    trees: [],
-    bounds: { minX: -40, maxX: 100, maxY: 80 },
+    // One island with a thin stone wall across it. The only way through is a square hole cut in the wall, high above the ground.
+    // Wall = columns 18-19 (2 blocks thick): solid stone up to the hole's bottom edge (heights = 8), solid again from the hole's
+    // top edge (ceil = 12) up to wallTop. The hole is 4 blocks tall - the rocket is ~2.6 tall, so there is ~0.7 spare on each side.
+    // Flying over the top is impossible: the wall is taller than the airspace limit (bounds.maxY).
+    heights: fromSegments(40, [[0, 2, 1], [2, 36, 3], [36, 38, 2], [38, 40, 1], [18, 20, 8]]),
+    wall: { x0: 18, x1: 20, ground: 3, lo: 8, hi: 12 },
+    ceil: fromSegments(40, [[18, 20, 12]]),
+    wallTop: 34,
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 27, x1: 31 },           // on the far side of the wall
+    trees: [[3, -3], [12, -4], [15, -3], [24, -4], [33, -3], [34, -4]],
+    bounds: { minX: -40, maxX: 90, maxY: 31 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
   {
