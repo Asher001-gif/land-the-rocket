@@ -6,6 +6,24 @@ function fromSegments(width, segments) {
   return h;
 }
 
+// Square ring tunnel carved into a block of rock (level 4). Cells are 1x1 in the X/Y plane; solid(i, j) = rock.
+// Corridor is `corr` blocks wide all the way round, with a solid `inner` block in the middle.
+function ringTunnel(border, corr, inner) {
+  const n = 2 * border + 2 * corr + inner, a = border + corr, b = a + inner;
+  const rows = [];
+  for (let j = 0; j < n; j++) {
+    const row = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const inOuter = i >= border && i < n - border && j >= border && j < n - border;
+      const inInner = i >= a && i < b && j >= a && j < b;
+      row[i] = inOuter && !inInner ? 0 : 1;
+    }
+    rows.push(row);
+  }
+  return { w: n, h: n, innerTop: b, solid: (i, j) => (i < 0 || j < 0 || i >= n || j >= n ? 1 : rows[j][i]) };
+}
+const RING = ringTunnel(3, 5, 16);   // 32 x 32 blocks; floor of the bottom corridor is at y=3, top of the inner block at y=24
+
 export const LEVELS = [
   {
     id: 1,
@@ -53,6 +71,37 @@ export const LEVELS = [
     goal: { x0: 46, x1: 50 },
     trees: [[3, -3], [12, -4], [16, -3], [41, -4], [43, -3], [54, -4], [56, -3]],
     bounds: { minX: -40, maxX: 100, maxY: 33 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
+    id: 4,
+    name: 'Tight Squeeze',
+    tagline: 'Ring of Rocket',
+    width: RING.w,
+    halfDepth: 4,
+    heights: new Array(RING.w).fill(0),
+    grid: RING,                          // tunnel levels use a cell grid instead of column heights
+    // Start on the floor of the bottom corridor, land on top of the inner block (floor of the top corridor).
+    // The ring has two ways round - left or right - and both are 5 blocks wide: use tiny tilt corrections.
+    start: { x0: 14, x1: 17, y: 3 },
+    goal: { x0: 14, x1: 18, y: RING.innerTop },
+    beamH: 4.5,
+    trees: [],
+    bounds: { minX: -40, maxX: 100, maxY: 80 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
+    id: 5,
+    name: 'Trust Issues',
+    tagline: "Don't trust everything!",
+    width: 30,
+    halfDepth: 4,
+    heights: fromSegments(30, [[0, 2, 1], [2, 24, 3], [24, 26, 2], [26, 28, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 16, x1: 20 },           // looks like level 1... but the first time you land on it, it slides away
+    goalMoves: [{ x0: 10, x1: 14 }],    // where the goal slides to (in order); the LAST position is the real one
+    trees: [[3, -3], [9, -4], [12, -3], [22, -4], [23, -3], [10, -2], [21, -2]],
+    bounds: { minX: -40, maxX: 70, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
 ];

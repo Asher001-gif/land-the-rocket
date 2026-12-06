@@ -72,6 +72,7 @@ function resetLevel() {
   lander = new Lander(level);
   if (view) { view.group.visible = true; view.sync(lander, 0); }
   effects.clear(); resultTimer = 0;
+  if (world && world.resetGoal) world.resetGoal();
   snapCamera();
 }
 
@@ -201,6 +202,7 @@ function frame(now) {
   if (mode === 'playing' || mode === 'result') {
     const prev = lander.state;
     lander.update(dt, { left: keys.left || touch.left, right: keys.right || touch.right, up: keys.up || touch.up });
+    if (lander.shifted) { world.moveGoal(lander.shifted.to); lander.shifted = null; }   // fake win: the goal slides away
     const firing = lander.thrusting && lander.state === 'flying';
     sfx.setThrust(mode === 'playing' && firing);
     if (firing) effects.exhaust(lander);

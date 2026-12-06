@@ -18,10 +18,15 @@ export class Lander {
   // Bottom of the solid stone overhead at column x (0 = nothing overhead). Used by levels with a gate/door.
   C(x) { const i = Math.floor(x), c = this.level.ceil; return !c || i < 0 || i >= this.level.width ? 0 : c[i]; }
 
+  S(x, y) { return this.level.grid.solid(Math.floor(x), Math.floor(y)) === 1; }   // tunnel levels: is this point rock?
+
   reset() {
     const L = this.level;
+    this.goal = { ...L.goal };                                  // can move on levels with `goalMoves`
+    this.goalMoves = (L.goalMoves || []).map((g) => ({ ...g }));
+    this.shiftTimer = 0; this.shiftTo = null; this.shifted = null;
     this.x = (L.start.x0 + L.start.x1) / 2;
-    this.y = this.H(this.x) + FOOT_Y;
+    this.y = (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;
     this.vx = 0; this.vy = 0; this.a = 0; this.w = 0;
     this.state = 'ready';               // ready | flying | landed | crashed | won
     this.thrusting = false;
@@ -39,6 +44,10 @@ export class Lander {
   }
 
   update(dt, inp) {
+    if (this.shiftTimer > 0 && this.state !== 'crashed') {      // the goal slides away shortly after a fake "win"
+      this.shiftTimer -= dt;
+      if (this.shiftTimer <= 0) { this.shifted = { from: this.goal, to: this.shiftTo }; this.goal = this.shiftTo; this.shiftTo = null; this.shiftTimer = 0; }
+    }
     if (this.state === 'crashed') return;
     if (this.state === 'toppling') return this.topple(dt);
     if (this.state === 'won') { this.a += (0 - norm(this.a)) * Math.min(1, dt * 10); this.thrusting = false; return; }
@@ -77,7 +86,7 @@ export class Lander {
     const sp = Math.hypot(this.vx, this.vy); if (sp > 22) { this.vx *= 22 / sp; this.vy *= 22 / sp; }
     this.x += this.vx * h; this.y += this.vy * h;
 
-    this.collide(px, py, pa);
+    if (this.level.grid) this.collideGrid(px, py, pa); else this.collide(px, py, pa);
   }
 
   collide(px, py, pa) {
@@ -102,6 +111,44 @@ export class Lander {
     if (touch) this.touchdown();
   }
 
+  // ---- tunnel levels (cell grid) ----
+  collideGrid(px, py, pa) {
+    const feet = this.pts(FOOT, this.x, this.y, this.a), pfeet = this.pts(FOOT, px, py, pa);
+    let touch = false;
+    for (let i = 0; i < 2; i++) {
+      const [fx, fy] = feet[i];
+      if (!this.S(fx, fy)) continue;
+      const top = Math.floor(fy) + 1;
+      if (pfeet[i][1] >= top - 0.001 && !this.S(fx, top + 0.01)) touch = true;       // came down onto a floor
+      else if (Math.abs(this.vx) > 2.5 || this.vy > 2.5) return this.doCrash('Crashed into the tunnel wall.');
+      else { this.x = px; this.vx = 0; }                                              // gentle bump
+    }
+    for (const [bx, by] of this.pts(BODY, this.x, this.y, this.a)) {
+      if (this.S(bx, by)) return this.doCrash('The rocket hit the tunnel wall. Stay in the middle!');
+    }
+    if (touch) this.touchdownGrid();
+  }
+
+  touchdownGrid() {
+    const ang = this.angle();
+    if (this.vy <= -SAFE_VY || Math.abs(this.vx) >= SAFE_VX) return this.doCrash('Too fast! Slow down before touchdown.');
+    if (Math.abs(ang) >= SAFE_ANGLE) return this.doCrash('Lost balance! Land flat on both fins.');
+    const surf = (x) => { let j = Math.floor(this.y - FOOT_Y + 0.3); while (!this.S(x, j) && j > 0) j--; while (this.S(x, j + 1)) j++; return j + 1; };
+    const hl = surf(this.x - 0.66), hr = surf(this.x + 0.66);
+    if (hl !== hr) return this.doCrash('Lost balance! Land flat on both fins.');
+    this.y = hl + FOOT_Y; this.vx = 0; this.vy = 0; this.w = 0;
+    this.state = 'landed';
+    this.checkGoal(hl);
+  }
+
+  // Landed on the goal block? Normal levels: win. Levels with `goalMoves`: the goal slides away instead (a fake win).
+  checkGoal(surfaceY) {
+    const g = this.goal;
+    if (!(this.x - 0.66 >= g.x0 - 0.05 && this.x + 0.66 <= g.x1 + 0.05 && surfaceY === (g.y !== undefined ? g.y : this.H(g.x0)))) return;
+    if (this.goalMoves.length && !this.shiftTimer) { this.shiftTo = this.goalMoves.shift(); this.shiftTimer = 0.55; }
+    else if (!this.shiftTimer) this.state = 'won';
+  }
+
   touchdown() {
     const ang = this.angle();
     if (this.vy <= -SAFE_VY || Math.abs(this.vx) >= SAFE_VX) return this.doCrash('Too fast! Slow down before touchdown.');
@@ -111,8 +158,7 @@ export class Lander {
     if (hl !== hr || hl === 0) return this.startTopple(hl > hr ? -1 : 1, hl > hr ? 0 : 1);
     this.y = hl + FOOT_Y; this.vx = 0; this.vy = 0; this.w = 0;
     this.state = 'landed';
-    const g = this.level.goal;
-    if (this.x - 0.66 >= g.x0 - 0.05 && this.x + 0.66 <= g.x1 + 0.05 && hl === this.H(g.x0)) this.state = 'won';
+    this.checkGoal(hl);
   }
 
   // Pivot on one fin and fall over; if the nose/body touches the ground the rocket is destroyed.

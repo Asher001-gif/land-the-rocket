@@ -13,6 +13,7 @@ export function buildWorld(level) {
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const add = (x, y, z, col) => blocks.push([x, y, z, col]);
   const { start: s, goal: g } = level;
+  const moving = !!level.goalMoves;   // goal pad is a separate, slidable object on these levels
 
   for (let i = 0; i < W; i++) {
     const h = level.heights[i]; if (!h) continue;
@@ -21,10 +22,26 @@ export function buildWorld(level) {
         const top = j === h - 1; let col;
         if (top) {
           if (i >= s.x0 && i < s.x1 && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
-          else if (i >= g.x0 && i < g.x1 && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
+          else if (!moving && i >= g.x0 && i < g.x1 && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
           else col = h <= 1 ? pick(C.sand) : pick(C.grass);
         } else col = h <= 1 || j < 0 ? pick(C.sand) : (j === h - 2 ? pick(C.dirt) : pick(C.stone.concat(C.dirt)));
         if (!top && j >= 0 && h > 1) col = pick(C.dirt);
+        add(i + 0.5, j + 0.5, k, col);
+      }
+    }
+  }
+  // Tunnel levels: a slab of rock (3 blocks deep, so the open tunnel is visible from the front) with the corridor carved out.
+  if (level.grid) {
+    const G = level.grid, ROCK = [0x8e9aaf, 0x838fa6, 0x98a4b8], DARK = [0x6f7a90, 0x667186];
+    for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) {
+      add(i + 0.5, j + 0.5, -2, pick(DARK));      // back wall of the whole block, so the carved corridor reads as a tunnel
+      if (!G.solid(i, j)) continue;
+      const exposed = !G.solid(i, j + 1) && j + 1 < G.h;
+      for (let k = -1; k <= 1; k++) {
+        let col;
+        if (exposed && j + 1 === s.y && i >= s.x0 && i < s.x1) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
+        else if (exposed && j + 1 === g.y && i >= g.x0 && i < g.x1) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
+        else col = exposed ? pick(ROCK) : pick(ROCK.concat(DARK));
         add(i + 0.5, j + 0.5, k, col);
       }
     }
@@ -68,12 +85,24 @@ export function buildWorld(level) {
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
 
-  // Goal beacon: a soft light beam so the winning block is easy to spot
-  const gw = g.x1 - g.x0;
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(gw - 0.4, 16, 3.6),
+  // Goal beacon: a soft light beam so the winning block is easy to spot. On `goalMoves` levels the beam and the
+  // black & white pad live in their own group so the whole goal can slide to a new place.
+  const gw = g.x1 - g.x0, goalY = g.y !== undefined ? g.y : level.heights[g.x0], beamH = level.beamH || 16;
+  const goalGroup = new THREE.Group(); group.add(goalGroup);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(gw - 0.4, beamH, 3.6),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, depthWrite: false }));
-  beam.position.set((g.x0 + g.x1) / 2, level.heights[g.x0] + 8, 0);
-  group.add(beam);
+  beam.position.set((g.x0 + g.x1) / 2, goalY + beamH / 2, 0);
+  goalGroup.add(beam);
+  if (moving) {
+    const slab = new THREE.BoxGeometry(1, 0.12, 1), wm = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const pad = new THREE.InstancedMesh(slab, wm, gw * 5); let n = 0; const d2 = new THREE.Object3D(), c2 = new THREE.Color();
+    for (let i = g.x0; i < g.x1; i++) for (let k = -2; k <= 2; k++) {
+      d2.position.set(i + 0.5, goalY + 0.06, k); d2.updateMatrix(); pad.setMatrixAt(n, d2.matrix);
+      c2.set((i + k) % 2 === 0 ? C.white[0] : C.black[0]); pad.setColorAt(n++, c2);
+    }
+    pad.receiveShadow = true; goalGroup.add(pad);
+  }
+  let goalCur = 0, goalTarget = 0, lastT = null;
 
   // Direction arrow lying flat on the ground (level.arrow) pointing towards +X, i.e. towards the goal island.
   let arrowMat = null;
@@ -101,7 +130,11 @@ export function buildWorld(level) {
 
   return {
     group,
+    moveGoal(to) { goalTarget = to.x0 - g.x0; },          // slide the goal to a new spot
+    resetGoal() { goalCur = goalTarget = 0; goalGroup.position.x = 0; },
     update(t) {
+      const dt = lastT === null ? 0 : Math.min(0.05, t - lastT); lastT = t;
+      if (goalCur !== goalTarget) { goalCur += (goalTarget - goalCur) * Math.min(1, dt * 3.5); if (Math.abs(goalTarget - goalCur) < 0.01) goalCur = goalTarget; goalGroup.position.x = goalCur; }
       if (arrowMat) arrowMat.color.setHSL(0.13, 1, 0.5 + 0.12 * Math.sin(t * 5));   // gentle pulse
       const p = inner.attributes.position.array;
       for (let i = 0; i < p.length; i += 3) p[i + 1] = Math.sin(base[i] * 0.45 + t * 1.4) * 0.07 + Math.cos(base[i + 2] * 0.5 + t * 1.1) * 0.07;
