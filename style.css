@@ -25,7 +25,14 @@ h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
 .btn:active { transform: translateY(5px); box-shadow: 0 1px 0 #1b58b0, 0 4px 8px rgba(0,0,0,.2); }
 
 #levels, #result, #pause { background: rgba(18,60,120,.55); backdrop-filter: blur(4px); }
-#grid { display: grid; grid-template-columns: repeat(3, 130px); gap: 14px; }
+#levels { overflow: hidden; }
+#grid { display: grid; grid-template-columns: repeat(3, 130px); gap: 14px; min-height: 0; max-height: calc(100vh - 190px); max-height: calc(100dvh - 190px);
+  overflow-y: auto; overflow-x: hidden; padding: 6px 18px 14px 6px; margin-right: -4px; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: #58b4ff rgba(255,255,255,.22); }
+#grid::-webkit-scrollbar { width: 12px; }
+#grid::-webkit-scrollbar-track { background: rgba(255,255,255,.22); border-radius: 12px; }
+#grid::-webkit-scrollbar-thumb { background: linear-gradient(#58b4ff, #2a7de6); border: 2px solid #fff; border-radius: 12px; box-shadow: 0 2px 0 #1b58b0; }
+#grid::-webkit-scrollbar-thumb:hover { filter: brightness(1.1); }
 .card { height: 130px; border: 3px solid transparent; border-radius: 20px; background: rgba(255,255,255,.92); color: #1b4f96; font: inherit; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 6px 0 rgba(27,79,150,.4); }
 .card b { font-size: 38px; } .card span { font-size: 13px; font-weight: 800; } .card i { font-style: normal; font-size: 12px; opacity: .7; }
