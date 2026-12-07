@@ -59,20 +59,20 @@ export const LEVELS = [
     id: 4,
     name: 'Tight Squeeze',
     tagline: 'Ring of Rocket',
-    width: 40,
+    width: 66,
     halfDepth: 4,
-    // One island with a thin stone wall across it. The only way through is a square hole cut in the wall, high above the ground.
-    // Wall = columns 18-19 (2 blocks thick): solid stone up to the hole's bottom edge (heights = 8), solid again from the hole's
-    // top edge (ceil = 12) up to wallTop. The hole is 4 blocks tall - the rocket is ~2.6 tall, so there is ~0.7 spare on each side.
+    // Start island (x 0-20) -> water -> a small rock islet carrying a GIANT stone wall (x 28-33) -> water -> goal island (x 40-64).
+    // The wall is 5 blocks thick with a 5x5 square hole cut through it, high above the islet. The rocket is ~2.6 tall and
+    // ~1.3 wide, so there is plenty of spare room on every side. Solid stone below the hole (heights = lo) and above it (ceil = hi up to wallTop).
     // Flying over the top is impossible: the wall is taller than the airspace limit (bounds.maxY).
-    heights: fromSegments(40, [[0, 2, 1], [2, 36, 3], [36, 38, 2], [38, 40, 1], [18, 20, 8]]),
-    wall: { x0: 18, x1: 20, ground: 3, lo: 8, hi: 12 },
-    ceil: fromSegments(40, [[18, 20, 12]]),
+    heights: fromSegments(66, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [26, 28, 2], [28, 33, 8], [33, 35, 2], [40, 42, 2], [42, 62, 3], [62, 64, 1]]),
+    wall: { x0: 28, x1: 33, ground: 3, lo: 8, hi: 13 },
+    ceil: fromSegments(66, [[28, 33, 13]]),
     wallTop: 34,
     start: { x0: 5, x1: 8 },
-    goal: { x0: 27, x1: 31 },           // on the far side of the wall
-    trees: [[3, -3], [12, -4], [15, -3], [24, -4], [33, -3], [34, -4]],
-    bounds: { minX: -40, maxX: 90, maxY: 31 },
+    goal: { x0: 50, x1: 54 },           // on the far island, beyond the wall
+    trees: [[3, -3], [12, -4], [16, -3], [44, -4], [47, -3], [58, -4], [60, -3]],
+    bounds: { minX: -40, maxX: 110, maxY: 31 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
   {
