@@ -25,7 +25,7 @@ export const LOSE_LINES = [
   "It's a small mistake. The mistake:",
   'Do we need to replace this level?',
   'Another loss 🥀',
-  "When you don't buy a subscription to that app.",
+  "When you don't buy subscription of that app.",
 ];
 
 export const WIN_LINES = [
