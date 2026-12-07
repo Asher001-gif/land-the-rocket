@@ -61,13 +61,14 @@ export const LEVELS = [
     tagline: 'Ring of Rocket',
     width: 66,
     halfDepth: 4,
-    // Start island (x 0-20) -> water -> a small rock islet carrying a GIANT stone wall (x 28-33) -> water -> goal island (x 40-64).
-    // The wall is 5 blocks thick with a 5x5 square hole cut through it, high above the islet. The rocket is ~2.6 tall and
-    // ~1.3 wide, so there is plenty of spare room on every side. Solid stone below the hole (heights = lo) and above it (ceil = hi up to wallTop).
+    // Start island (x 0-20) -> water -> a small rock islet carrying a THIN stone wall (x 29-31) -> water -> goal island (x 40-64).
+    // The wall is only 2 blocks thick and has a 2x2 square hole cut through it. The rocket is ~2.6 tall standing up but only
+    // ~1.3 tall lying down, so it must be turned sideways (nose first) to fit through. Touching the wall = crash.
+    // Solid stone below the hole (heights = lo) and above it (ceil = hi up to wallTop).
     // Flying over the top is impossible: the wall is taller than the airspace limit (bounds.maxY).
-    heights: fromSegments(66, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [26, 28, 2], [28, 33, 8], [33, 35, 2], [40, 42, 2], [42, 62, 3], [62, 64, 1]]),
-    wall: { x0: 28, x1: 33, ground: 3, lo: 8, hi: 13 },
-    ceil: fromSegments(66, [[28, 33, 13]]),
+    heights: fromSegments(66, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [26, 27, 2], [27, 29, 3], [29, 31, 9], [31, 33, 3], [33, 34, 2], [40, 42, 2], [42, 62, 3], [62, 64, 1]]),
+    wall: { x0: 29, x1: 31, ground: 3, lo: 9, hi: 12 },
+    ceil: fromSegments(66, [[29, 31, 12]]),
     wallTop: 34,
     start: { x0: 5, x1: 8 },
     goal: { x0: 50, x1: 54 },           // on the far island, beyond the wall
