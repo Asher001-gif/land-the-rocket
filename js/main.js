@@ -169,7 +169,10 @@ function showResult(win, text) {
   cap.className = win ? 'win' : 'lose';
   $('polaroid').classList.toggle('hidden', !photo);
   if (photo) { $('polaroidImg').src = photo; const p = $('polaroid'); p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; }
-  const line = $('resLine'); line.textContent = randomLine(win ? WIN_LINES : LOSE_LINES);
+  // the random line is written in grey on the photo card; only if there is no photo does it fall back to the white line beside the buttons
+  const text = randomLine(win ? WIN_LINES : LOSE_LINES);
+  $('polaroidLine').textContent = text;
+  const line = $('resLine'); line.textContent = text; line.classList.toggle('hidden', !!photo);
   line.style.animation = 'none'; void line.offsetWidth; line.style.animation = '';
   const hasNext = win && !!LEVELS[levelIdx + 1];
   $('btnNext').classList.toggle('hidden', !hasNext);

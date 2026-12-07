@@ -20,6 +20,11 @@ export const LOSE_LINES = [
   'Try something Else!',
   ';(',
   'Aura negative.',
+  'Stop wasting the fuel!',
+  "Please say it's AI.",
+  "It's a small mistake. The mistake:",
+  'Do we need to replace this level?',
+  'Another loss 🥀',
 ];
 
 export const WIN_LINES = [
@@ -35,6 +40,11 @@ export const WIN_LINES = [
   ' My levels are many, my equals are none!',
   'How?',
   'Done.',
+  '777',
+  'Great!',
+  'When you buy a subscription to that app:',
+  'Life then:',
+  'yOOO!!!',
 ];
 
 // Picks a random line, never the same one twice in a row for the same list.
