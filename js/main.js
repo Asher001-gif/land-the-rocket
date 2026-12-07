@@ -10,7 +10,7 @@ import { Sfx } from './audio.js';
 import { LOSE_LINES, WIN_LINES, randomLine } from './lines.js';
 
 const $ = (id) => document.getElementById(id);
-const screens = { menu: $('menu'), levels: $('levels'), result: $('result') };
+const screens = { menu: $('menu'), levels: $('levels'), result: $('result'), pause: $('pause') };
 
 /* ---------- progress ---------- */
 let progress = { completed: [], best: {} };
@@ -48,11 +48,11 @@ sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 const sky = createSky(scene);
 // Night levels: the rocket's flame is the only light. A warm point light follows it (bright while thrusting, a flash on crash/win).
-const glow = new THREE.PointLight(0xff9a3c, 0, 40, 2); glow.position.set(0, 0, 2); scene.add(glow);
+const glow = new THREE.PointLight(0xff9a3c, 0, 26, 2); glow.position.set(0, 0, 2); scene.add(glow);
 let night = false, glowLevel = 0, flashT = 0, flashPos = null;
 function applyMood(on) {
   night = on; effects.night = on;
-  hemi.intensity = on ? 0.07 : 1.5; sun.visible = !on; sky.setNight(on);
+  hemi.intensity = on ? 0.035 : 1.5; sun.visible = !on; sky.setNight(on);
   scene.fog.color.setHex(on ? 0x03050a : HORIZON); scene.fog.near = on ? 25 : 80; scene.fog.far = on ? 130 : 320;
   glowLevel = 0; flashT = 0; flashPos = null; glow.intensity = 0;
 }
@@ -70,6 +70,8 @@ function show(name) {
   const corner = name === 'menu' || name === 'game';
   $('howto').classList.toggle('hidden', !corner); $('levelTag').classList.toggle('hidden', !corner);
   if (name !== 'game') $('intro').classList.add('hidden');
+  $('btnPause').classList.toggle('hidden', name !== 'game');      // ☰ only while playing
+  $('btnResume').classList.toggle('hidden', name !== 'pause');    // ← Back only while paused
 }
 
 function loadLevel(i) {
@@ -143,6 +145,16 @@ function buildLevelGrid() {
     grid.appendChild(card);
   }
 }
+function pauseGame() {
+  if (mode !== 'playing') return;
+  mode = 'paused'; touch.up = false; rocketPointer = null; show('pause'); $('touch').classList.add('hidden');
+}
+function resumeGame() {
+  if (mode !== 'paused') return;
+  mode = 'playing'; show('game'); if (isTouch) $('touch').classList.remove('hidden');
+}
+$('btnPause').onclick = pauseGame; $('btnResume').onclick = resumeGame;
+$('btnPauseRetry').onclick = startPlay; $('btnPauseMenu').onclick = goMenu;
 $('btnPlay').onclick = startPlay;
 $('btnLevels').onclick = () => { buildLevelGrid(); mode = 'levels'; show('levels'); };
 $('btnBack').onclick = goMenu;
@@ -201,9 +213,9 @@ addEventListener('pointerup', release); addEventListener('pointercancel', releas
 const map = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', Space: 'up' };
 addEventListener('keydown', (e) => {
   if (map[e.code]) { keys[map[e.code]] = true; if (mode === 'playing') e.preventDefault(); }
-  if (e.code === 'KeyR' && (mode === 'playing' || mode === 'result')) startPlay();
+  if (e.code === 'KeyR' && (mode === 'playing' || mode === 'result' || mode === 'paused')) startPlay();
   if (e.code === 'Enter' && mode === 'result') $('btnRetry').click();
-  if (e.code === 'Escape' && mode === 'playing') goMenu();
+  if (e.code === 'Escape') { if (mode === 'playing') pauseGame(); else if (mode === 'paused') resumeGame(); }
 });
 addEventListener('keyup', (e) => { if (map[e.code]) keys[map[e.code]] = false; });
 addEventListener('blur', () => { keys.left = keys.right = keys.up = false; });
@@ -216,7 +228,9 @@ for (const b of document.querySelectorAll('#touch button')) {
 /* ---------- main loop ---------- */
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.033, (now - last) / 1000); last = now; clock += dt;
+  let dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (mode === 'paused') dt = 0;                                   // paused: the whole world freezes
+  clock += dt;
   if (mode === 'playing' || mode === 'result') {
     const prev = lander.state;
     lander.update(dt, { left: keys.left || touch.left, right: keys.right || touch.right, up: keys.up || touch.up });
@@ -259,7 +273,7 @@ function frame(now) {
     const dx = -Math.sin(lander.a), dy = -Math.cos(lander.a);
     if (flashT > 0 && flashPos) glow.position.set(flashPos[0], flashPos[1], 3);
     else glow.position.set(lander.x + dx * 1.6, lander.y + dy * 1.6, 2);
-    glow.intensity = glowLevel * (30 + Math.random() * 6) + (flashT > 0 ? 110 * Math.min(1, flashT / 0.5) : 0);
+    glow.intensity = glowLevel * (24 + Math.random() * 5) + (flashT > 0 ? 110 * Math.min(1, flashT / 0.5) : 0);
   }
   effects.update(dt); world.update(clock);
   if (windFx) windFx.update(dt, camTarget.x, camTarget.y);

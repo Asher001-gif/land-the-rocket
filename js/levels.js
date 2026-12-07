@@ -102,7 +102,7 @@ export const LEVELS = [
     goal: { x0: 94, x1: 98 },           // on the FOURTH island
     // Fuel: the yellow bar at the top of the screen. Thrusting burns `burn` units/s (fast!); at 0 the engine dies.
     // Stand (landed) on a blue pad to refill `refill` units/s - not instant, but fast enough to be worth the stop.
-    fuel: { max: 100, burn: 14, refill: 22 },
+    fuel: { max: 100, burn: 19, refill: 22 },
     fuelPads: [{ x0: 34, x1: 38 }, { x0: 62, x1: 66 }],
     trees: [[3, -3], [12, -4], [31, -4], [42, -3], [59, -4], [70, -3], [87, -4], [100, -3]],
     bounds: { minX: -40, maxX: 150, maxY: 60 },
@@ -129,16 +129,17 @@ export const LEVELS = [
     id: 8,
     name: 'Night Flight',
     tagline: 'Grandpa session!',
-    width: 60,
+    width: 100,
     halfDepth: 4,
     night: true,                        // pitch dark: the only light is the rocket's own flame glow (see main.js applyMood)
-    // Start island (x 0-20) -> a long stretch of open water -> goal island (x 34-58). At night every block looks the same:
-    // the start pad and the black & white goal are drawn as plain grass, and the goal beacon is off. Find it by feel.
-    heights: fromSegments(60, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [34, 36, 2], [36, 56, 3], [56, 58, 1]]),
+    // Four islands in a row (start island + three more), separated by open water. At night every block looks the same: the start pad
+    // and the black & white goal are drawn as plain grass and the goal beacon is off. The goal is on the THIRD island (not the last
+    // one), so you have to land on the islands and find it by trying.
+    heights: fromSegments(100, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [30, 32, 2], [32, 44, 3], [44, 46, 2], [56, 58, 2], [58, 70, 3], [70, 72, 2], [82, 84, 2], [84, 96, 3], [96, 98, 2]]),
     start: { x0: 5, x1: 8 },
-    goal: { x0: 45, x1: 49 },           // on the far island, invisible at night
-    trees: [[3, -3], [12, -4], [16, -3], [38, -4], [42, -3], [52, -4], [54, -3]],
-    bounds: { minX: -40, maxX: 100, maxY: 60 },
+    goal: { x0: 62, x1: 66 },           // third island, invisible at night
+    trees: [[3, -3], [12, -4], [16, -3], [34, -4], [40, -3], [60, -4], [68, -3], [86, -4], [92, -3]],
+    bounds: { minX: -40, maxX: 150, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
   {
