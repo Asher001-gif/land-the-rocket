@@ -225,7 +225,6 @@ export class Lander {
     this.y = hl + FOOT_Y; this.vx = 0; this.vy = 0; this.w = 0;
     this.state = 'landed';
     this.checkGoal(hl);
-    if (this.level.sling && this.state === 'landed') this.doCrash('Wrong spot, and there is no fuel to take off again. Try another power and angle.');
   }
 
   // Pivot on one fin and fall over; if the nose/body touches the ground the rocket is destroyed.
