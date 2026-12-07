@@ -268,6 +268,7 @@ function frame(now) {
     pw.classList.toggle('hidden', !showPow);
     if (showPow) $('powerBar').style.clipPath = `inset(0 ${(100 - Math.max(0, Math.min(1, lander.charge)) * 100).toFixed(1)}% 0 0)`; }
   if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
+  if (world.setMover) world.setMover(lander.off);                    // moving-island level: slide the island
   view.sync(lander, clock);
   if (night) {
     const firing2 = lander.thrusting && lander.state === 'flying';

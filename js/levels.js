@@ -208,4 +208,43 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 120, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: Math.PI, fov: 45 },
   },
+  {
+    id: 13,
+    name: 'Moving Island',
+    tagline: "Why won't it stay still?",
+    width: 76,
+    halfDepth: 4,
+    // Start island (x 0-20), open water, then the GOAL island, which drifts left and right over the water (it is NOT part of `heights`;
+    // it is the `mover`). `bx` is where the mover's column 0 sits when it is centred, `amp` = how far it swings each way (blocks) and
+    // `period` = seconds per full swing (peak speed = amp * 2*PI / period, ~7.3 blocks/s). Land on it and you ride along with it.
+    // Landing speed is measured RELATIVE to the island, so match its speed to touch down softly.
+    heights: fromSegments(76, [[0, 2, 1], [2, 18, 3], [18, 20, 2]]),
+    mover: { bx: 38, heights: fromSegments(18, [[0, 2, 2], [2, 16, 3], [16, 18, 1]]), amp: 7, period: 6 },
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 44, x1: 48 },           // on the moving island (position when it is centred; the pad moves with it)
+    trees: [[3, -3], [12, -4], [16, -3]],
+    bounds: { minX: -40, maxX: 110, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
+    id: 14,
+    name: 'Low Ceiling',
+    tagline: 'Duck!',
+    width: 78,
+    halfDepth: 4,
+    // Three islands in a row, goal on the THIRD. A stone roof covers the whole level just above the islands: touching it crashes the
+    // rocket, so you can't climb. Skim along under it, or turn the rocket sideways (like level 4) and fly nose-first.
+    // `ceil` = height of the roof's underside (islands are 3 high); `wallTop` = top of the stone; `ceilK` = which Z rows the roof
+    // fills (kept BEHIND the rocket so it never hides it from the camera).
+    heights: fromSegments(78, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [30, 32, 2], [32, 44, 3], [44, 46, 2], [56, 58, 2], [58, 74, 3], [74, 76, 1]]),
+    ceil: fromSegments(78, [[0, 78, 7]]),
+    wallTop: 10,
+    ceilK: [-4, -1],
+    roof: true,
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 64, x1: 68 },           // third island
+    trees: [],                          // the roof is only 4 blocks above the ground: no room for trees
+    bounds: { minX: -1, maxX: 79, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
 ];

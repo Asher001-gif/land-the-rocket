@@ -21,7 +21,22 @@ const norm = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI
 export class Lander {
   constructor(level) { this.level = level; this.reset(); }
 
-  H(x) { const i = Math.floor(x); return i < 0 || i >= this.level.width ? 0 : this.level.heights[i]; }
+  H(x) {
+    const m = this.level.mover;                                   // moving-island levels: the island is checked first, at its current offset
+    if (m) { const j = Math.floor(x - m.bx - this.off); if (j >= 0 && j < m.heights.length) return m.heights[j]; }
+    const i = Math.floor(x); return i < 0 || i >= this.level.width ? 0 : this.level.heights[i];
+  }
+
+  // Moving-island levels: sideways speed of the island under x (0 if x is not over it).
+  V(x) {
+    const m = this.level.mover; if (!m) return 0;
+    const j = Math.floor(x - m.bx - this.off); return j >= 0 && j < m.heights.length ? this.moverV : 0;
+  }
+
+  ceilReason() {
+    const L = this.level;
+    return L.wall ? 'Crashed into the wall! Turn the rocket sideways to fit through the hole.' : L.roof ? 'Hit the stone ceiling! Stay low and skim along it.' : 'Crashed into the stone gate! Use the low door.';
+  }
 
   // Bottom of the solid stone overhead at column x (0 = nothing overhead). Used by levels with a gate/door.
   C(x) { const i = Math.floor(x), c = this.level.ceil; return !c || i < 0 || i >= this.level.width ? 0 : c[i]; }
@@ -35,6 +50,7 @@ export class Lander {
     this.shiftTimer = 0; this.shiftTo = null; this.shifted = null;
     this.fuel = L.fuel ? L.fuel.max : 0;                        // fuel levels: remaining fuel (0..max)
     this.refueling = false;
+    this.mt = 0; this.off = 0; this.moverV = 0;                 // moving-island levels: clock, current offset, current speed
     this.lift = 0; this.padOn = false;                          // switch-gate levels: how far the gate is raised / is the pad pressed
     this.x = (L.start.x0 + L.start.x1) / 2;
     this.y = L.sling ? this.H(this.x) + L.sling.h : (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;   // sling levels: rocket sits in a ring above the ground
@@ -69,13 +85,14 @@ export class Lander {
       else if (inp.up && !this.grounded0()) this.fuel = Math.max(0, this.fuel - F.burn * dt);
     }
     if (this.state === 'crashed') return;
+    if (this.level.mover) this.updateMover(dt);
     if (this.state === 'toppling') return this.topple(dt);
     if (this.state === 'won') { this.a += (0 - norm(this.a)) * Math.min(1, dt * 10); this.thrusting = false; return; }
 
     if (this.level.sling) { if (this.state === 'ready') return this.updateSling(dt, inp); inp = { ...inp, up: false }; }   // sling levels: one shot, no engine in flight
     this.thrusting = !!inp.up;
     if (this.grounded()) {
-      if (inp.up) { this.state = 'flying'; this.vy = 0.5; }
+      if (inp.up) { this.state = 'flying'; this.vy = 0.5; this.vx = this.V(this.x); }   // taking off from the moving island keeps its sideways speed
       else { this.a += (0 - norm(this.a)) * Math.min(1, dt * 10); this.w = 0; return; }
     }
     this.time += dt;
@@ -86,6 +103,19 @@ export class Lander {
     this.checkBounds();
     this.checkNearGoal();
   }
+
+  // Moving-island levels (level.mover = { bx, heights, amp, period }): the island swings left and right in a sine wave. A rocket that is
+  // standing on it (or tipping over on it) is carried along.
+  updateMover(dt) {
+    const M = this.level.mover, was = this.onMover(this.x);
+    this.mt += dt;
+    const w = (Math.PI * 2) / M.period, no = M.amp * Math.sin(w * this.mt), dx = no - this.off;
+    this.off = no; this.moverV = M.amp * w * Math.cos(w * this.mt);
+    if (was && (this.grounded() || this.state === 'toppling')) {
+      this.x += dx; if (this.pivot && this.state === 'toppling') this.pivot.wx += dx;
+    }
+  }
+  onMover(x) { const m = this.level.mover; if (!m) return false; const j = Math.floor(x - m.bx - this.off); return j >= 0 && j < m.heights.length; }
 
   // Slingshot levels (level.sling = { h, spin, chargeTime, vMin, vMax }): the rocket spins automatically inside a ring. Holding thrust freezes
   // the spin and charges the launch power; releasing fires the rocket along its nose with speed vMin..vMax. After that there is no engine.
@@ -131,18 +161,18 @@ export class Lander {
     for (let i = 0; i < 2; i++) {
       const [fx, fy] = feet[i], h = this.H(fx);
       if (this.gateHit(fx, fy)) return this.doCrash('Crashed into the gate!');
-      { const c = this.C(fx); if (c && fy > c) return this.doCrash(this.level.wall ? 'Crashed into the wall! Turn the rocket sideways to fit through the hole.' : 'Crashed into the stone gate! Use the low door.'); }
+      { const c = this.C(fx); if (c && fy > c) return this.doCrash(this.ceilReason()); }
       if (h === 0) { if (fy < 0) return this.doCrash('Splashdown! The rocket fell into the water.', true); continue; }
       if (fy < h) {
         if (pfeet[i][1] >= h - 0.001) touch = true;                 // came down onto the top of a block
-        else if (Math.abs(this.vx) > 2.5) return this.doCrash('Crashed into the side of a block.');
-        else { this.x = px; this.vx = 0; }                          // gentle bump against a wall
+        else if (Math.abs(this.vx - this.V(fx)) > 2.5) return this.doCrash('Crashed into the side of a block.');
+        else { this.x = px; this.vx = this.V(fx); }                          // gentle bump against a wall
       }
     }
     for (const [bx, by] of this.pts(BODY, this.x, this.y, this.a)) {
       const h = this.H(bx);
       if (this.gateHit(bx, by)) return this.doCrash('Crashed into the gate!');
-      { const c = this.C(bx); if (c && by > c) return this.doCrash(this.level.wall ? 'Crashed into the wall! Turn the rocket sideways to fit through the hole.' : 'Crashed into the stone gate! Use the low door.'); }
+      { const c = this.C(bx); if (c && by > c) return this.doCrash(this.ceilReason()); }
       if (h === 0) { if (by < 0) return this.doCrash('Splashdown! The rocket fell into the water.', true); continue; }
       if (by < h) return this.doCrash('The rocket body hit the ground. Land on the engine fins!');
     }
@@ -209,7 +239,7 @@ export class Lander {
 
   // Landed on the goal block? Normal levels: win. Levels with `goalMoves`: the goal slides away instead (a fake win).
   checkGoal(surfaceY) {
-    const g = this.goal;
+    const M = this.level.mover, g = M ? { x0: this.goal.x0 + this.off, x1: this.goal.x1 + this.off } : this.goal;   // the goal pad rides on the moving island
     if (!(this.x - 0.66 >= g.x0 - 0.05 && this.x + 0.66 <= g.x1 + 0.05 && surfaceY === (g.y !== undefined ? g.y : this.H(g.x0)))) return;
     if (this.goalMoves.length && !this.shiftTimer) { this.shiftTo = this.goalMoves.shift(); this.shiftTimer = 0.55; }
     else if (!this.shiftTimer) this.state = 'won';
@@ -217,7 +247,7 @@ export class Lander {
 
   touchdown() {
     const ang = this.angle(), LD = this.level.landing || {};   // level.landing = { vy, vx } widens the safe landing speeds (no engine to brake with)
-    if (this.vy <= -(LD.vy || SAFE_VY) || Math.abs(this.vx) >= (LD.vx || SAFE_VX)) return this.doCrash('Too fast! Slow down before touchdown.');
+    if (this.vy <= -(LD.vy || SAFE_VY) || Math.abs(this.vx - (this.V(this.x - 0.66) || this.V(this.x + 0.66))) >= (LD.vx || SAFE_VX)) return this.doCrash('Too fast! Slow down before touchdown.');
     // Leaning too far, or only one fin on the ground: the rocket loses balance and tips over.
     if (Math.abs(ang) >= SAFE_ANGLE) return this.startTopple(ang > 0 ? 1 : -1);
     const hl = this.H(this.x - 0.66), hr = this.H(this.x + 0.66);

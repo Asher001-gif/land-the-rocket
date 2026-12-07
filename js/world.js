@@ -56,7 +56,7 @@ export function buildWorld(level) {
   if (level.ceil) {
     for (let i = 0; i < W; i++) {
       const c = level.ceil[i]; if (!c) continue;
-      for (let k = -1; k <= 1; k++) for (let j = c; j < (level.wallTop || 36); j++) add(i + 0.5, j + 0.5, k, j === c ? C.pad[0] : pick(C.stone));
+      for (let k = (level.ceilK || [-1, 1])[0]; k <= (level.ceilK || [-1, 1])[1]; k++) for (let j = c; j < (level.wallTop || 36); j++) add(i + 0.5, j + 0.5, k, j === c ? C.pad[0] : pick(C.stone));
     }
   }
   // Slingshot ring (level.sling): a metal ring around the rocket's start position on a short pillar, with tick marks like a dial.
@@ -104,6 +104,34 @@ export function buildWorld(level) {
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
 
+  // Moving island (level.mover): its own block mesh in a group that main.js slides left and right every frame (world.setMover).
+  let moverGroup = null, moverMesh = null;
+  if (level.mover) {
+    const M = level.mover, mb = [], gl = g.x0 - M.bx, gr = g.x1 - M.bx, len = M.heights.length;
+    for (let i = 0; i < len; i++) {
+      const h = M.heights[i];
+      for (let k = -K; k <= K; k++) for (let j = Math.max(-2, h - 4); j <= h - 1; j++) {
+        const top = j === h - 1; let col;
+        if (top) col = i >= gl && i < gr && Math.abs(k) <= 2 ? ((i + k) % 2 === 0 ? C.white[0] : C.black[0]) : (h <= 1 ? pick(C.sand) : pick(C.grass));
+        else col = h <= 1 || j < 0 ? pick(C.sand) : (j === h - 2 ? pick(C.dirt) : pick(C.stone.concat(C.dirt)));
+        if (!top && j >= 0 && h > 1) col = pick(C.dirt);
+        mb.push([i + 0.5, j + 0.5, k, col]);
+      }
+    }
+    const isLand = (i, k) => i >= 0 && i < len && Math.abs(k) <= K && M.heights[i] > 0;
+    for (let i = -2; i < len + 2; i++) for (let k = -K - 2; k <= K + 2; k++) {
+      if (isLand(i, k)) continue;
+      let near = false;
+      for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) if (isLand(i + di, k + dk)) near = true;
+      if (near) mb.push([i + 0.5, -1.1, k, C.shallow[0]]);
+    }
+    moverMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), mb.length);
+    const md = new THREE.Object3D(), mc = new THREE.Color();
+    mb.forEach(([x, y, z, c], n) => { md.position.set(x, y, z); md.updateMatrix(); moverMesh.setMatrixAt(n, md.matrix); mc.set(c); mc.multiplyScalar(0.94 + rnd() * 0.1); moverMesh.setColorAt(n, mc); });
+    moverMesh.castShadow = moverMesh.receiveShadow = true;
+    moverGroup = new THREE.Group(); moverGroup.add(moverMesh); moverGroup.position.x = M.bx; group.add(moverGroup);
+  }
+
   // Goal beacon: a soft light beam so the winning block is easy to spot. On `goalMoves` levels the beam and the
   // black & white pad live in their own group so the whole goal can slide to a new place.
   const gw = g.x1 - g.x0, goalY = g.y !== undefined ? g.y : level.heights[g.x0], beamH = level.beamH || 16;
@@ -111,7 +139,9 @@ export function buildWorld(level) {
   const beam = new THREE.Mesh(new THREE.BoxGeometry(gw - 0.4, beamH, 3.6),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, depthWrite: false }));
   beam.position.set((g.x0 + g.x1) / 2, goalY + beamH / 2, 0);
-  if (!night) goalGroup.add(beam);
+  if (moverGroup) {      // moving island: the beam rides on it too
+    const M = level.mover; beam.position.set((g.x0 + g.x1) / 2 - M.bx, M.heights[Math.floor(g.x0 - M.bx)] + beamH / 2, 0); moverGroup.add(beam);
+  } else if (!night) goalGroup.add(beam);
   if (moving) {
     const slab = new THREE.BoxGeometry(1, 0.12, 1), wm = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const pad = new THREE.InstancedMesh(slab, wm, gw * 5); let n = 0; const d2 = new THREE.Object3D(), c2 = new THREE.Color();
@@ -171,6 +201,7 @@ export function buildWorld(level) {
   return {
     group,
     setGate(lift, pressed) { if (gateGroup) { gateGroup.position.y = lift; padMat.color.set(pressed ? 0x3ad05a : 0xe03a3a); } },
+    setMover(off) { if (moverGroup) moverGroup.position.x = level.mover.bx + off; },   // moving-island levels
     moveGoal(to) { goalTarget = to.x0 - g.x0; },          // slide the goal to a new spot
     resetGoal() { goalCur = goalTarget = 0; goalGroup.position.x = 0; },
     update(t) {
@@ -181,6 +212,6 @@ export function buildWorld(level) {
       for (let i = 0; i < p.length; i += 3) p[i + 1] = Math.sin(base[i] * 0.45 + t * 1.4) * 0.07 + Math.cos(base[i + 2] * 0.5 + t * 1.1) * 0.07;
       inner.attributes.position.needsUpdate = true;
     },
-    dispose() { mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
+    dispose() { if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
   };
 }
