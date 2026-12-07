@@ -237,8 +237,8 @@ export const LEVELS = [
     // `ceil` = height of the roof's underside (islands are 3 high); `wallTop` = top of the stone; `ceilK` = which Z rows the roof
     // fills (kept BEHIND the rocket so it never hides it from the camera).
     heights: fromSegments(78, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [30, 32, 2], [32, 44, 3], [44, 46, 2], [56, 58, 2], [58, 74, 3], [74, 76, 1]]),
-    ceil: fromSegments(78, [[0, 78, 7]]),
-    wallTop: 10,
+    ceil: fromSegments(78, [[0, 78, 8.5]]),   // was 7: raised 1.5 blocks to make it easier
+    wallTop: 11.5,                      // was 10: raised with the roof so it stays 3 stone blocks thick
     ceilK: [-4, -1],
     roof: true,
     start: { x0: 5, x1: 8 },

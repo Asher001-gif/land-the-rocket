@@ -34,7 +34,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* ---------- three.js setup ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth > 1600 ? 1 : 2));   // big screens / TVs: render at 1x so it stays smooth
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(HORIZON, 80, 320);
@@ -220,13 +220,21 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 const release = (e) => { if (e.pointerId === rocketPointer) { rocketPointer = null; touch.up = false; } };
 addEventListener('pointerup', release); addEventListener('pointercancel', release);
 const map = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', Space: 'up' };
+// TV browsers (LG webOS) often leave e.code empty, so fall back to the numeric keyCode. Remote: arrows = rotate / thrust, OK = Enter, Back = 461 (webOS) / 10009.
+const codeMap = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 13: 'Enter', 27: 'Escape', 461: 'Escape', 10009: 'Escape', 65: 'KeyA', 68: 'KeyD', 87: 'KeyW', 32: 'Space', 82: 'KeyR' };
+const keyOf = (e) => e.code || codeMap[e.keyCode] || '';
 addEventListener('keydown', (e) => {
-  if (map[e.code]) { keys[map[e.code]] = true; if (mode === 'playing') e.preventDefault(); }
-  if (e.code === 'KeyR' && (mode === 'playing' || mode === 'result' || mode === 'paused')) startPlay();
-  if (e.code === 'Enter' && mode === 'result') $('btnRetry').click();
-  if (e.code === 'Escape') { if (mode === 'playing') pauseGame(); else if (mode === 'paused') resumeGame(); }
+  const c = keyOf(e);
+  if (map[c]) { keys[map[c]] = true; if (mode === 'playing') e.preventDefault(); }
+  if (c === 'KeyR' && (mode === 'playing' || mode === 'result' || mode === 'paused')) startPlay();
+  if (c === 'Enter') {
+    if (mode === 'result') { const n = $('btnNext'); (n.classList.contains('hidden') ? $('btnRetry') : n).click(); }   // OK = Next (after a win) or Retry
+    else if (mode === 'menu') startPlay();                                                                              // OK on the home screen = Play
+    else if (mode === 'paused') resumeGame();
+  }
+  if (c === 'Escape') { if (mode === 'playing') pauseGame(); else if (mode === 'paused') resumeGame(); }
 });
-addEventListener('keyup', (e) => { if (map[e.code]) keys[map[e.code]] = false; });
+addEventListener('keyup', (e) => { const c = keyOf(e); if (map[c]) keys[map[c]] = false; });
 addEventListener('blur', () => { keys.left = keys.right = keys.up = false; });
 for (const b of document.querySelectorAll('#touch button')) {
   const k = b.dataset.k, on = (v) => (e) => { e.preventDefault(); touch[k] = v; b.classList.toggle('down', v); };
