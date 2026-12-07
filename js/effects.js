@@ -32,6 +32,16 @@ export class Effects {
     if (!this.night && Math.random() < 0.35) this.emit(l.x + dx * 1.7, l.y + dy * 1.7, 0, dx * 3 + (Math.random() - 0.5), dy * 3, (Math.random() - 0.5), 0.8, 0.28, 0x9aa3ad);
   }
 
+  // Slingshot launch: a burst of sparks out of the back of the rocket (power 0..1 sets how big).
+  launch(l, power) {
+    const dx = -Math.sin(l.a), dy = -Math.cos(l.a), n = 14 + Math.round(power * 26);
+    for (let i = 0; i < n; i++) {
+      const sp = 4 + Math.random() * (6 + power * 10), j = () => (Math.random() - 0.5) * 3;
+      this.emit(l.x + dx * 1.4, l.y + dy * 1.4, 0, dx * sp + j(), dy * sp + j(), j() * 0.6, 0.35 + Math.random() * 0.4,
+        0.16 + Math.random() * 0.2, i % 3 === 0 ? 0xffffff : (i % 2 ? 0xff8a1f : 0xffd93b));
+    }
+  }
+
   explode(x, y, water) {
     const cols = [0xf3f3f3, 0xe0403a, 0x555b66, 0x3b7be0];
     for (let i = 0; i < 40; i++) {

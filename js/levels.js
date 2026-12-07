@@ -173,4 +173,23 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 100, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+  {
+    id: 11,
+    name: 'Slingshot effect',
+    tagline: "This is why you shouldn't skip physics class.",
+    width: 56,
+    halfDepth: 4,
+    // The rocket sits in a spinning ring above the start island (it turns on its own - you can't steer it). Hold thrust: the spin
+    // freezes and the POWER meter charges (green -> yellow -> orange -> red). Release to fire the rocket along its nose. After that
+    // there is no engine: you can only rotate (left/right) to land upright on the black & white block on the far island.
+    heights: fromSegments(56, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [30, 32, 2], [32, 52, 3], [52, 54, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 37, x1: 45 },           // on the far island (wider than usual: there is no braking at the end)
+    sling: { h: 4.2, spin: 2.4, chargeTime: 1.8, vMin: 4, vMax: 22 },   // h: ring height above the ground; spin: rad/s; chargeTime: s to full power; vMin/vMax: launch speed
+    landing: { vy: 22, vx: 13 },        // wider safe landing speeds (nothing to brake with)
+    howto: { desktop: 'Hold ↑ to stop the spin &amp; charge power, release to launch &nbsp;·&nbsp; ← → rotate in flight &nbsp;·&nbsp; One shot, no fuel!', touch: 'Hold anywhere to charge power, release to launch &nbsp;·&nbsp; ◀ ▶ rotate in flight' },
+    trees: [[3, -3], [12, -4], [16, -3], [34, -4], [47, -3], [49, -4]],
+    bounds: { minX: -40, maxX: 100, maxY: 70 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
 ];

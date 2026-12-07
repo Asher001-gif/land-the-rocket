@@ -37,8 +37,9 @@ export class Lander {
     this.refueling = false;
     this.lift = 0; this.padOn = false;                          // switch-gate levels: how far the gate is raised / is the pad pressed
     this.x = (L.start.x0 + L.start.x1) / 2;
-    this.y = (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;
-    this.vx = 0; this.vy = 0; this.a = 0; this.w = 0;
+    this.y = L.sling ? this.H(this.x) + L.sling.h : (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;   // sling levels: rocket sits in a ring above the ground
+    this.charge = 0; this.charging = false; this.armed = false;   // sling levels: launch power 0..1
+    this.vx = 0; this.vy = 0; this.a = L.sling ? Math.random() * Math.PI * 2 : 0; this.w = 0;   // sling: random start angle in the spinning ring
     this.state = 'ready';               // ready | flying | landed | crashed | won
     this.thrusting = false;
     this.time = 0;
@@ -71,6 +72,7 @@ export class Lander {
     if (this.state === 'toppling') return this.topple(dt);
     if (this.state === 'won') { this.a += (0 - norm(this.a)) * Math.min(1, dt * 10); this.thrusting = false; return; }
 
+    if (this.level.sling) { if (this.state === 'ready') return this.updateSling(dt, inp); inp = { ...inp, up: false }; }   // sling levels: one shot, no engine in flight
     this.thrusting = !!inp.up;
     if (this.grounded()) {
       if (inp.up) { this.state = 'flying'; this.vy = 0.5; }
@@ -83,6 +85,20 @@ export class Lander {
 
     this.checkBounds();
     this.checkNearGoal();
+  }
+
+  // Slingshot levels (level.sling = { h, spin, chargeTime, vMin, vMax }): the rocket spins automatically inside a ring. Holding thrust freezes
+  // the spin and charges the launch power; releasing fires the rocket along its nose with speed vMin..vMax. After that there is no engine.
+  updateSling(dt, inp) {
+    const S = this.level.sling; this.thrusting = false; this.w = 0;
+    if (!inp.up) this.armed = true;                       // a button held from before the level began does not count
+    if (inp.up && this.armed) { this.charging = true; this.charge = Math.min(1, this.charge + dt / S.chargeTime); return; }
+    if (this.charging) {                                  // released: launch
+      const v = S.vMin + this.charge * (S.vMax - S.vMin);
+      this.vx = Math.sin(this.a) * v; this.vy = Math.cos(this.a) * v;
+      this.charging = false; this.state = 'flying'; return;
+    }
+    this.a += S.spin * dt;                                // still spinning, waiting for the player
   }
 
   // Invisible walls around the level (set per level in levels.js `bounds`).
@@ -200,8 +216,8 @@ export class Lander {
   }
 
   touchdown() {
-    const ang = this.angle();
-    if (this.vy <= -SAFE_VY || Math.abs(this.vx) >= SAFE_VX) return this.doCrash('Too fast! Slow down before touchdown.');
+    const ang = this.angle(), LD = this.level.landing || {};   // level.landing = { vy, vx } widens the safe landing speeds (no engine to brake with)
+    if (this.vy <= -(LD.vy || SAFE_VY) || Math.abs(this.vx) >= (LD.vx || SAFE_VX)) return this.doCrash('Too fast! Slow down before touchdown.');
     // Leaning too far, or only one fin on the ground: the rocket loses balance and tips over.
     if (Math.abs(ang) >= SAFE_ANGLE) return this.startTopple(ang > 0 ? 1 : -1);
     const hl = this.H(this.x - 0.66), hr = this.H(this.x + 0.66);
@@ -209,6 +225,7 @@ export class Lander {
     this.y = hl + FOOT_Y; this.vx = 0; this.vy = 0; this.w = 0;
     this.state = 'landed';
     this.checkGoal(hl);
+    if (this.level.sling && this.state === 'landed') this.doCrash('Wrong spot, and there is no fuel to take off again. Try another power and angle.');
   }
 
   // Pivot on one fin and fall over; if the nose/body touches the ground the rocket is destroyed.

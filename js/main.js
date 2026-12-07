@@ -22,7 +22,9 @@ let isTouch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoin
 function applyDevice() {
   document.body.classList.toggle('touch', isTouch);
   const portrait = innerHeight > innerWidth;
-  $('howto').innerHTML = isTouch
+  const custom = typeof level !== 'undefined' && level && level.howto;
+  if (custom) $('howto').innerHTML = isTouch ? level.howto.touch : level.howto.desktop;
+  else $('howto').innerHTML = isTouch
     ? 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Land on the black &amp; white block' + (portrait ? '<br>Turn your phone sideways (landscape) for the best view' : '')
     : 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Land on the black &amp; white block';
   if (!isTouch) $('touch').classList.add('hidden');
@@ -75,7 +77,7 @@ function loadLevel(i) {
   if (world) { scene.remove(world.group); world.dispose(); }
   world = buildWorld(level); scene.add(world.group);
   camera.fov = level.camera.fov; camera.updateProjectionMatrix();
-  applyMood(!!level.night);
+  applyMood(!!level.night); applyDevice();
   if (windFx) { windFx.dispose(scene); windFx = null; }
   if (level.wind) windFx = new WindStreaks(scene, level);
   effects.clear(); resetLevel();
@@ -220,7 +222,8 @@ function frame(now) {
     lander.update(dt, { left: keys.left || touch.left, right: keys.right || touch.right, up: keys.up || touch.up });
     if (lander.shifted) { world.moveGoal(lander.shifted.to); lander.shifted = null; }   // fake win: the goal slides away
     const firing = lander.thrusting && lander.state === 'flying';
-    sfx.setThrust(mode === 'playing' && firing);
+    if (prev === 'ready' && lander.state === 'flying' && level.sling) effects.launch(lander, (Math.hypot(lander.vx, lander.vy) - level.sling.vMin) / (level.sling.vMax - level.sling.vMin));
+    sfx.setThrust(mode === 'playing' && (firing || lander.charging));
     if (firing) effects.exhaust(lander);
     if (mode === 'playing' && prev !== lander.state) {
       if (lander.state === 'crashed') {
@@ -244,6 +247,9 @@ function frame(now) {
       $('fuelBar').style.width = (pct * 100).toFixed(1) + '%';
       f.classList.toggle('low', pct < 0.25); f.classList.toggle('empty', pct <= 0); f.classList.toggle('refill', lander.refueling);
     } }
+  { const showPow = !!level.sling && mode !== 'menu' && mode !== 'levels', pw = $('power');
+    pw.classList.toggle('hidden', !showPow);
+    if (showPow) $('powerBar').style.clipPath = `inset(0 ${(100 - Math.max(0, Math.min(1, lander.charge)) * 100).toFixed(1)}% 0 0)`; }
   if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
   view.sync(lander, clock);
   if (night) {

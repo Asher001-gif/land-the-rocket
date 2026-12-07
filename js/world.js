@@ -59,6 +59,20 @@ export function buildWorld(level) {
       for (let k = -1; k <= 1; k++) for (let j = c; j < (level.wallTop || 36); j++) add(i + 0.5, j + 0.5, k, j === c ? C.pad[0] : pick(C.stone));
     }
   }
+  // Slingshot ring (level.sling): a metal ring around the rocket's start position on a short pillar, with tick marks like a dial.
+  if (level.sling) {
+    const cx = (s.x0 + s.x1) / 2, base = level.heights[Math.floor(cx)], cy = base + level.sling.h, R = 2.1;
+    const metal = new THREE.MeshLambertMaterial({ color: 0x9aa7bd }), gold = new THREE.MeshLambertMaterial({ color: 0xff9f1c });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.16, 8, 40), metal); ring.position.set(cx, cy, 0); ring.castShadow = true;
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(R, 0.1, 8, 40), metal); ring2.position.set(cx, cy, -0.55);
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, cy - R - base, 0.8), metal); pillar.position.set(cx, base + (cy - R - base) / 2, -0.3); pillar.castShadow = true;
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.35, 1.6), gold); foot.position.set(cx, base + 0.17, -0.3);
+    group.add(ring, ring2, pillar, foot);
+    for (let n = 0; n < 12; n++) {
+      const a = (n / 12) * Math.PI * 2, tick = new THREE.Mesh(new THREE.BoxGeometry(0.22, n % 3 === 0 ? 0.6 : 0.35, 0.3), gold);
+      tick.position.set(cx + Math.sin(a) * (R + 0.35), cy + Math.cos(a) * (R + 0.35), 0); tick.rotation.z = -a; group.add(tick);
+    }
+  }
   // Pale shallows under the water around the island
   const land = (i, k) => i >= 0 && i < W && Math.abs(k) <= K && level.heights[i] > 0;
   for (let i = -2; i < W + 2; i++) for (let k = -K - 2; k <= K + 2; k++) {

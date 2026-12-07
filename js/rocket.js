@@ -38,7 +38,8 @@ export class RocketView {
   }
 
   sync(l, t) {
-    this.group.position.set(l.x, l.y, 0);
+    const sh = l.charging ? l.charge * 0.1 : 0;   // slingshot: the rocket trembles as power builds
+    this.group.position.set(l.x + (Math.random() - 0.5) * sh, l.y + (Math.random() - 0.5) * sh, 0);
     this.group.rotation.z = -l.a;
     const on = l.thrusting && l.state === 'flying';
     this.flame.visible = on;
