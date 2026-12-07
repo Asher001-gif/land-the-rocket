@@ -9,7 +9,7 @@
 <body>
 <canvas id="c"></canvas>
 
-<div id="loading">Loading…</div>
+<div id="loading"><div>Loading…<pre id="diag" style="font:14px/1.4 monospace;font-weight:400;white-space:pre-wrap;max-width:90vw;margin:16px auto 0;text-align:left"></pre></div></div>
 
 <div id="levelTag"></div>
 <button id="btnPause" class="iconbtn hidden" aria-label="Pause"><i></i><i></i><i></i></button>
@@ -62,6 +62,31 @@
   <button data-k="left">◀</button><button data-k="right">▶</button>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<script>
+/* Plain ES5 on purpose: runs on old TV browsers (LG webOS) where the ES-module game code may fail to load.
+   Instead of hanging silently on "Loading…", show why. */
+(function () {
+  var d = function () { return document.getElementById('diag'); };
+  var say = function (m) { var e = d(); if (e) e.textContent += m + '\n'; };
+  window.__loadFailed = false;
+  window.addEventListener('error', function (e) {
+    window.__loadFailed = true;
+    say('Error: ' + (e.message || 'script failed to load') + (e.filename ? '\n  at ' + e.filename + ':' + e.lineno : ''));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    window.__loadFailed = true;
+    say('Error: ' + (e.reason && e.reason.message || e.reason));
+  });
+  setTimeout(function () {
+    var l = document.getElementById('loading');
+    if (!l || l.className.indexOf('hidden') >= 0) return;
+    var m = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent), gl2 = false;
+    try { gl2 = !!document.createElement('canvas').getContext('webgl2'); } catch (x) {}
+    say('Still loading after 8s.\nChromium: ' + (m ? m[1] : '?') + '  WebGL2: ' + gl2 + '\nUA: ' + navigator.userAgent);
+  }, 8000);
+})();
+</script>
+<!-- Legacy-friendly bundle (ES2016, no modules) built from js/main.js by build.sh; works on old TV browsers such as LG webOS. -->
+<script src="game.bundle.js"></script>
 </body>
 </html>
