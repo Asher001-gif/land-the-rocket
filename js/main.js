@@ -63,6 +63,7 @@ const sfx = new Sfx();
 let mode = 'menu', levelIdx = 0, level, world, lander, view, rocketGeo, windFx = null;
 const keys = { left: false, right: false, up: false }, touch = { left: false, right: false, up: false };
 const camTarget = new THREE.Vector3(), camLook = new THREE.Vector3();
+let blindOn = false;   // level 15: camera parked on the goal island until the rocket arrives
 let clock = 0, resultTimer = 0, photo = null, photoDue = -1, photoNow = false;
 
 function show(name) {
@@ -87,7 +88,7 @@ function loadLevel(i) {
 }
 
 function resetLevel() {
-  lander = new Lander(level);
+  lander = new Lander(level); blindOn = !!level.blind;
   if (view) { view.group.visible = true; view.sync(lander, 0); }
   effects.clear(); resultTimer = 0;
   if (world && world.resetGoal) world.resetGoal();
@@ -99,10 +100,13 @@ function camOffset() {
   const o = level.camera.offset, k = Math.max(1, 1.5 - camera.aspect * 0.5 + (camera.aspect < 1 ? (1 - camera.aspect) * 0.8 : 0));
   return new THREE.Vector3(o[0] * k, o[1] * k, o[2] * k);
 }
-function followTarget() { return new THREE.Vector3(lander.x + 1.5, Math.max(lander.y, 4) + 1, 0); }
+function followTarget() {
+  if (blindOn) return new THREE.Vector3(level.blind.camX, 5, 0);       // level 15: parked on the goal island, the rocket is off screen
+  return new THREE.Vector3(lander.x + 1.5, Math.max(lander.y, 4) + 1, 0);
+}
 function applyCamera(dt) {
   if (mode === 'menu' || mode === 'levels') {
-    const c = new THREE.Vector3((level.start.x0 + level.start.x1) / 2 + 3, 4.5, 0);
+    const c = new THREE.Vector3(level.blind ? level.blind.camX : (level.start.x0 + level.start.x1) / 2 + 3, 4.5, 0);
     const a = Math.sin(clock * 0.25) * 0.55;
     camera.position.set(c.x + Math.sin(a) * 19, c.y + 6, Math.cos(a) * 19);
     camera.up.set(0, 1, 0); camera.lookAt(c.x - (camera.aspect > 1 ? 5 : 0), c.y, 0); return;
@@ -165,7 +169,7 @@ $('btnResultLevels').onclick = () => { buildLevelGrid(); mode = 'levels'; resetL
 function showResult(win, text) {
   mode = 'result'; resultTimer = 0;
   const cap = $('polaroidCap');
-  cap.textContent = win ? 'Perfect Victory!' : 'Mission failed!';
+  cap.textContent = win ? 'Perfect Victory!' : (level.blind ? 'WHERE IS THE ROCKET!!?' : 'Mission failed!');   // level 15 has its own crash caption
   cap.className = win ? 'win' : 'lose';
   $('polaroid').classList.toggle('hidden', !photo);
   if (photo) { $('polaroidImg').src = photo; const p = $('polaroid'); p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; }
@@ -184,7 +188,9 @@ function showResult(win, text) {
 
 /* ---------- Polaroid photo (crash or win) ---------- */
 function snapPhoto() {
-  const src = renderer.domElement, c = lander.crash || { x: lander.x, y: lander.y };
+  const emptyShot = !!level.blind && lander.state === 'crashed';      // level 15: a crash photo shows NO rocket and no explosion
+  if (emptyShot) { effects.clear(); renderer.render(scene, camera); }
+  const src = renderer.domElement, c = emptyShot ? { x: camTarget.x, y: camTarget.y } : (lander.crash || { x: lander.x, y: lander.y });
   const p = new THREE.Vector3(c.x, Math.max(c.y, 0.5), 0).project(camera);
   const side = Math.min(src.width, src.height) * 0.8;
   let sx = (p.x * 0.5 + 0.5) * src.width - side / 2, sy = (-p.y * 0.5 + 0.5) * src.height - side / 2;
@@ -268,6 +274,7 @@ function frame(now) {
     pw.classList.toggle('hidden', !showPow);
     if (showPow) $('powerBar').style.clipPath = `inset(0 ${(100 - Math.max(0, Math.min(1, lander.charge)) * 100).toFixed(1)}% 0 0)`; }
   if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
+  if (blindOn && lander.x >= level.blind.revealX) blindOn = false;     // level 15: the rocket arrived, the camera follows it again
   if (world.setMover) world.setMover(lander.off);                    // moving-island level: slide the island
   view.sync(lander, clock);
   if (night) {

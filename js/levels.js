@@ -247,4 +247,22 @@ export const LEVELS = [
     bounds: { minX: -1, maxX: 79, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+  {
+    id: 15,
+    name: 'Lost Rocket',
+    tagline: 'The Lost rocket',
+    width: 58,
+    halfDepth: 4,
+    // Same islands as level 2, but the camera is NOT on the rocket: it starts parked over the goal island (the usual start view) while the
+    // rocket sits on the far-left island, off screen. Fly blind towards the goal island; once the rocket reaches x = blind.revealX the
+    // camera starts tracking it again. `camX` = the X the camera looks at while it is parked. On a crash the Polaroid is an EMPTY
+    // photo of the scene, captioned "WHERE IS THE ROCKET!!?" (this level only).
+    heights: fromSegments(58, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [32, 34, 2], [34, 54, 3], [54, 56, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 42, x1: 46 },
+    blind: { camX: 44, revealX: 32 },
+    trees: [[3, -3], [12, -4], [16, -3], [35, -4], [38, -3], [50, -4], [52, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
 ];
