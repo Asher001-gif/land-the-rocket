@@ -193,4 +193,19 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 100, maxY: 70 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+  {
+    id: 12,
+    name: 'Upside Down',
+    tagline: "There's a glitch in the software.",
+    width: 76,
+    halfDepth: 4,
+    // Normal physics, but the camera is rolled 180 degrees (camera.roll = PI): the world looks upside down, gravity seems to pull
+    // "up" the screen and the goal island seems to be on the left. Three islands in a row; the goal is on the THIRD one.
+    heights: fromSegments(76, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [30, 32, 2], [32, 44, 3], [44, 46, 2], [56, 58, 2], [58, 72, 3], [72, 74, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 63, x1: 67 },           // third island
+    trees: [[3, -3], [12, -4], [16, -3], [35, -4], [41, -3], [60, -4], [70, -3]],
+    bounds: { minX: -40, maxX: 120, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: Math.PI, fov: 45 },
+  },
 ];
