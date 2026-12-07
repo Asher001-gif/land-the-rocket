@@ -17,18 +17,19 @@ jobs:
       # Land The Rocket is plain HTML + ES modules (three.js is vendored in vendor/), so "build" = copy the game files.
       # The heavy source model (assets/Space_rocket.blend) is NOT shipped; the web-ready mesh is assets/rocket.json.
       # itch.io needs index.html at the root of the zip.
+      - name: Build legacy bundle (TV-friendly)
+        run: npx --yes esbuild@0.25.0 js/main.js --bundle --format=iife --target=chrome53 --minify --outfile=game.bundle.js
+
       - name: Assemble dist
         run: |
           mkdir -p dist/assets/audio
-          cp index.html style.css dist/
-          cp -r js vendor dist/
+          cp index.html style.css game.bundle.js dist/
+          cp -r vendor dist/
           cp assets/rocket.json dist/assets/
           cp assets/audio/*.mp3 dist/assets/audio/
           test -f dist/index.html
           test -f dist/style.css
-          test -f dist/js/main.js
-          test -f dist/vendor/three.module.js
-          test -f dist/vendor/three.core.js
+          test -f dist/game.bundle.js
           test -f dist/assets/rocket.json
           test -f dist/assets/audio/thrust.mp3
           test -f dist/assets/audio/explosion.mp3
