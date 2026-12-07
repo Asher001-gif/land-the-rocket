@@ -3,7 +3,7 @@ import { LEVELS } from './levels.js';
 import { buildWorld } from './world.js';
 import { createSky, HORIZON } from './sky.js';
 import { loadRocketGeometry, RocketView } from './rocket.js';
-import { Lander } from './physics.js';
+import { Lander, rocketsTouch } from './physics.js';
 import { Effects } from './effects.js';
 import { WindStreaks } from './wind.js';
 import { Sfx } from './audio.js';
@@ -61,6 +61,7 @@ const sfx = new Sfx();
 
 /* ---------- game state ---------- */
 let mode = 'menu', levelIdx = 0, level, world, lander, view, rocketGeo, windFx = null;
+let ghost = null, ghostView = null;   // level 16: the pale mirror rocket (a second Lander fed reversed inputs)
 const keys = { left: false, right: false, up: false }, touch = { left: false, right: false, up: false };
 const camTarget = new THREE.Vector3(), camLook = new THREE.Vector3();
 let blindOn = false;   // level 15: camera parked on the goal island until the rocket arrives
@@ -90,6 +91,11 @@ function loadLevel(i) {
 function resetLevel() {
   lander = new Lander(level); blindOn = !!level.blind;
   if (view) { view.group.visible = true; view.sync(lander, 0); }
+  if (level.mirror) {      // the ghost starts where the player's start pad reflects across the mirror line, never wins, and has no goal
+    const ax = level.mirror.axis, s = level.start;
+    ghost = new Lander({ ...level, start: { x0: 2 * ax - s.x1, x1: 2 * ax - s.x0 }, goal: { x0: -999, x1: -998 } });
+    if (ghostView) { ghostView.group.visible = true; ghostView.sync(ghost, 0); }
+  } else { ghost = null; if (ghostView) ghostView.group.visible = false; }
   effects.clear(); resultTimer = 0;
   if (world && world.resetGoal) world.resetGoal();
   snapCamera();
@@ -100,8 +106,14 @@ function camOffset() {
   const o = level.camera.offset, k = Math.max(1, 1.5 - camera.aspect * 0.5 + (camera.aspect < 1 ? (1 - camera.aspect) * 0.8 : 0));
   return new THREE.Vector3(o[0] * k, o[1] * k, o[2] * k);
 }
+const ghostAlive = () => !!ghost && ghost.state !== 'crashed';
 function followTarget() {
   if (blindOn) return new THREE.Vector3(level.blind.camX, 5, 0);       // level 15: parked on the goal island, the rocket is off screen
+  if (ghostAlive()) {       // level 16: keep the mirror line centred so both rockets stay in view, but never let the player leave the screen
+    const o = camOffset(), halfW = Math.hypot(o.x, o.y, o.z) * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * 0.95;
+    const cx = Math.max(lander.x - halfW, Math.min(lander.x + halfW, level.mirror.axis));
+    return new THREE.Vector3(cx, Math.max(lander.y, ghost.y, 4) + 1, 0);
+  }
   return new THREE.Vector3(lander.x + 1.5, Math.max(lander.y, 4) + 1, 0);
 }
 function applyCamera(dt) {
@@ -250,7 +262,16 @@ function frame(now) {
   clock += dt;
   if (mode === 'playing' || mode === 'result') {
     const prev = lander.state;
-    lander.update(dt, { left: keys.left || touch.left, right: keys.right || touch.right, up: keys.up || touch.up });
+    const inp = { left: keys.left || touch.left, right: keys.right || touch.right, up: keys.up || touch.up };
+    lander.update(dt, inp);
+    if (ghost && ghost.state !== 'crashed') {          // level 16: the mirror copies you, left and right swapped
+      ghost.update(dt, { left: inp.right, right: inp.left, up: inp.up });
+      if (ghost.thrusting && ghost.state === 'flying') effects.exhaust(ghost);
+      if (mode === 'playing' && (lander.state === 'flying' || lander.state === 'toppling') && rocketsTouch(lander, ghost)) {
+        ghost.doCrash('Hit the player.'); lander.doCrash('Smashed into your own reflection!');
+      }
+      if (ghost.state === 'crashed') { ghostView.group.visible = false; sfx.explode(); effects.explode(ghost.crash.x, ghost.crash.y, ghost.crash.water); }
+    }
     if (lander.shifted) { world.moveGoal(lander.shifted.to); lander.shifted = null; }   // fake win: the goal slides away
     const firing = lander.thrusting && lander.state === 'flying';
     if (prev === 'ready' && lander.state === 'flying' && level.sling) effects.launch(lander, (Math.hypot(lander.vx, lander.vy) - level.sling.vMin) / (level.sling.vMax - level.sling.vMin));
@@ -285,6 +306,7 @@ function frame(now) {
   if (blindOn && lander.x >= level.blind.revealX) blindOn = false;     // level 15: the rocket arrived, the camera follows it again
   if (world.setMover) world.setMover(lander.off);                    // moving-island level: slide the island
   view.sync(lander, clock);
+  if (ghost && ghostView.group.visible) ghostView.sync(ghost, clock);
   if (night) {
     const firing2 = lander.thrusting && lander.state === 'flying';
     glowLevel += ((firing2 ? 1 : 0) - glowLevel) * Math.min(1, dt * (firing2 ? 18 : 9));
@@ -309,6 +331,7 @@ function frame(now) {
   resize();
   rocketGeo = await loadRocketGeometry('assets/rocket.json');
   view = new RocketView(rocketGeo); scene.add(view.group);
+  ghostView = new RocketView(rocketGeo, true); ghostView.group.visible = false; scene.add(ghostView.group);
   loadLevel(0); show('menu');
   $('loading').classList.add('hidden');
   window.__game = { get lander() { return lander; }, get mode() { return mode; }, startPlay, keys };   // handy for debugging

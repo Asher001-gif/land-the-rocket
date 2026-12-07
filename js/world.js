@@ -18,6 +18,10 @@ export function buildWorld(level) {
 
   for (let i = 0; i < W; i++) {
     const h = level.heights[i]; if (!h) continue;
+    if (level.tall && level.tall[i]) {   // free-standing stone pillar: full height down to the seabed, only 3 blocks deep and BEHIND the flight plane so it never hides the rocket
+      for (let k = -3; k <= -1; k++) for (let j = -2; j < h; j++) add(i + 0.5, j + 0.5, k, j === h - 1 ? C.pad[0] : pick(C.stone));
+      continue;
+    }
     for (let k = -K; k <= K; k++) {
       const W2 = level.wall, inWall = W2 && i >= W2.x0 && i < W2.x1;
       if (inWall && Math.abs(k) > 1) { for (let j = Math.max(-2, W2.ground - 4); j < W2.ground; j++) add(i + 0.5, j + 0.5, k, j === W2.ground - 1 ? pick(C.grass) : pick(C.dirt)); continue; }   // island ground beside the wall

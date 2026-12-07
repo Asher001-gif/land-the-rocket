@@ -18,18 +18,22 @@ export async function loadRocketGeometry(url) {
 }
 
 export class RocketView {
-  constructor(geometry) {
+  constructor(geometry, ghost = false) {
     this.group = new THREE.Group();
-    this.model = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    // ghost = the pale "mirror" rocket (level 16): same model, washed out and see-through
+    const mat = ghost
+      ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.55, emissive: 0x9fc4ff, emissiveIntensity: 0.55 })
+      : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    this.model = new THREE.Mesh(geometry, mat);
     this.model.scale.setScalar(ROCKET_SCALE);
-    this.model.castShadow = true;
+    this.model.castShadow = !ghost;
     this.group.add(this.model);
 
     // Low-poly flame: orange outer cone, yellow inner cone
     this.flame = new THREE.Group();
     const cone = (r, h, color) => {
       const g = new THREE.ConeGeometry(r, h, 5); g.rotateX(Math.PI); g.translate(0, -h / 2, 0);
-      return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color }));
+      return new THREE.Mesh(g, new THREE.MeshBasicMaterial(ghost ? { color, transparent: true, opacity: 0.45 } : { color }));
     };
     this.outer = cone(0.3, 1.5, 0xff7a18); this.inner = cone(0.17, 0.95, 0xffe14a);
     this.flame.add(this.outer, this.inner);

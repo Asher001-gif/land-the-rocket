@@ -288,3 +288,18 @@ export class Lander {
     this.crash = { reason, water, x: this.x, y: Math.max(this.y, water ? 0 : this.y), vx: this.vx, vy: this.vy };
   }
 }
+
+// Level 16 (mirror ghost): do two rockets touch? Each rocket is a thin capsule along its axis (tail to nose); they touch when the two axes
+// come closer than the sum of the radii.
+const spine = (r) => { const s = Math.sin(r.a), c = Math.cos(r.a); return [[r.x - 1.26 * s, r.y - 1.26 * c], [r.x + 1.36 * s, r.y + 1.36 * c]]; };
+function segDist(p1, p2, q1, q2) {
+  const d1 = [p2[0] - p1[0], p2[1] - p1[1]], d2 = [q2[0] - q1[0], q2[1] - q1[1]], r = [p1[0] - q1[0], p1[1] - q1[1]];
+  const a = d1[0] * d1[0] + d1[1] * d1[1], e = d2[0] * d2[0] + d2[1] * d2[1], f = d2[0] * r[0] + d2[1] * r[1];
+  const cl = (v) => Math.max(0, Math.min(1, v));
+  const c = d1[0] * r[0] + d1[1] * r[1], b = d1[0] * d2[0] + d1[1] * d2[1], den = a * e - b * b;
+  let sN = den > 1e-9 ? cl((b * f - c * e) / den) : 0, tN = (b * sN + f) / e;
+  if (tN < 0) { tN = 0; sN = cl(-c / a); } else if (tN > 1) { tN = 1; sN = cl((b - c) / a); }
+  const dx = p1[0] + d1[0] * sN - (q1[0] + d2[0] * tN), dy = p1[1] + d1[1] * sN - (q1[1] + d2[1] * tN);
+  return Math.hypot(dx, dy);
+}
+export function rocketsTouch(r1, r2, radius = 0.62) { const [a1, a2] = spine(r1), [b1, b2] = spine(r2); return segDist(a1, a2, b1, b2) < radius * 2; }

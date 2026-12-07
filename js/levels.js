@@ -265,4 +265,27 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 100, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+  {
+    id: 16,
+    name: 'Mirror Mirror',
+    tagline: 'Copycat!',
+    width: 58,
+    halfDepth: 4,
+    // Same islands as level 2, plus a rock pillar (x 27-30, 7 high) standing in the water between them. A pale ghost rocket (the "mirror")
+    // starts on the goal pad and copies everything you do in reverse: it flies the same height, but left/right are swapped, so it comes
+    // towards you as you fly towards it. It obeys the same physics and the same crash rules as you, and it is solid: touching it destroys
+    // your rocket. Because it is a perfect mirror it would meet you head-on over the water, so the only way through is to make it crash
+    // first (it is destroyed by anything that would destroy a rocket: the pillar, the water, a wall), then land on the black & white block.
+    // `mirror.axis` = X of the invisible mirror line (the ghost's start = the player's start reflected across it, which puts it on the goal pad).
+    // `tall` = columns drawn as a full-height stone pillar (behind the flight plane, so it never hides the rocket); `heights` still sets its collision height.
+    heights: fromSegments(58, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [27, 30, 7], [32, 34, 2], [34, 54, 3], [54, 56, 1]]),
+    tall: fromSegments(58, [[27, 30, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 42, x1: 46 },
+    mirror: { axis: 25.25 },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; The pale rocket copies you in reverse: don\'t touch it!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; The pale rocket copies you in reverse: don\'t touch it!' },
+    trees: [[3, -3], [12, -4], [16, -3], [35, -4], [38, -3], [50, -4], [52, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 40 },
+    camera: { offset: [9, 7, 28], roll: 0, fov: 45 },
+  },
 ];
