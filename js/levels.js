@@ -141,4 +141,36 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 100, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+  {
+    id: 9,
+    name: 'Windy Day',
+    tagline: "It's cold today.",
+    width: 58,
+    halfDepth: 4,
+    // Like level 2, but a steady crosswind blows AWAY from the goal (towards -X). It is gentle down on the ground and gets much
+    // stronger the higher you fly, and the engine gets weaker up there too. White streaks in the sky show the wind.
+    heights: fromSegments(58, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [32, 34, 2], [34, 54, 3], [54, 56, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 42, x1: 46 },
+    wind: { dir: -1, a0: 0.5, a1: 5, y0: 3, y1: 30, thrustMin: 0.62 },
+    trees: [[3, -3], [12, -4], [16, -3], [35, -4], [38, -3], [50, -4], [52, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
+    id: 10,
+    name: 'Gale Force',
+    tagline: "I SAID IT'S VERY COLD!!!",
+    width: 58,
+    halfDepth: 4,
+    // Same as level 9 but the wind blows the OTHER way (towards +X, i.e. towards the goal and past it). Climb a bit too high and the
+    // gale carries you far beyond the goal island, with a weaker engine to fight back.
+    heights: fromSegments(58, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [32, 34, 2], [34, 54, 3], [54, 56, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 42, x1: 46 },
+    wind: { dir: 1, a0: 0.5, a1: 5, y0: 3, y1: 30, thrustMin: 0.62 },
+    trees: [[3, -3], [12, -4], [16, -3], [35, -4], [38, -3], [50, -4], [52, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
 ];

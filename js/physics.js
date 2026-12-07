@@ -8,6 +8,14 @@ export const THRUST = 17;
 export const TURN_SPEED = 2.3;           // rad/s
 export const SAFE_VY = 15, SAFE_VX = 6, SAFE_ANGLE = 0.35;
 
+// Windy levels (level.wind = { dir, a0, a1, y0, y1, thrustMin }): a steady sideways push that grows with altitude, from a0 (near the
+// ground, y <= y0) up to a1 (y >= y1), in blocks/s^2 along X (dir = -1 pushes left, +1 pushes right). The engine also gets weaker the
+// higher you go: thrust falls linearly from 100% at y0 down to thrustMin at y1.
+const wk = (W, y) => Math.max(0, Math.min(1, (y - W.y0) / (W.y1 - W.y0)));
+export function windStrength(level, y) { const W = level.wind; return W ? W.a0 + (W.a1 - W.a0) * wk(W, y) : 0; }   // magnitude only
+export function windAccel(level, y) { const W = level.wind; return W ? W.dir * windStrength(level, y) : 0; }
+export function thrustFactor(level, y) { const W = level.wind; return W ? 1 - (1 - W.thrustMin) * wk(W, y) : 1; }
+
 const norm = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
 export class Lander {
@@ -91,8 +99,8 @@ export class Lander {
     this.w += (target - this.w) * Math.min(1, h * 10);
     this.a += this.w * h;
 
-    const t = inp.up ? THRUST : 0;
-    this.vx += Math.sin(this.a) * t * h;
+    const t = inp.up ? THRUST * thrustFactor(this.level, this.y) : 0;
+    this.vx += Math.sin(this.a) * t * h + windAccel(this.level, this.y) * h;
     this.vy += (Math.cos(this.a) * t - GRAVITY) * h;
     const damp = 1 - 0.08 * h; this.vx *= damp; this.vy *= damp;
     const sp = Math.hypot(this.vx, this.vy); if (sp > 22) { this.vx *= 22 / sp; this.vy *= 22 / sp; }

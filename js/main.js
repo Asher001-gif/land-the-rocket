@@ -5,6 +5,7 @@ import { createSky, HORIZON } from './sky.js';
 import { loadRocketGeometry, RocketView } from './rocket.js';
 import { Lander } from './physics.js';
 import { Effects } from './effects.js';
+import { WindStreaks } from './wind.js';
 import { Sfx } from './audio.js';
 import { LOSE_LINES, WIN_LINES, randomLine } from './lines.js';
 
@@ -57,7 +58,7 @@ const effects = new Effects(scene);
 const sfx = new Sfx();
 
 /* ---------- game state ---------- */
-let mode = 'menu', levelIdx = 0, level, world, lander, view, rocketGeo;
+let mode = 'menu', levelIdx = 0, level, world, lander, view, rocketGeo, windFx = null;
 const keys = { left: false, right: false, up: false }, touch = { left: false, right: false, up: false };
 const camTarget = new THREE.Vector3(), camLook = new THREE.Vector3();
 let clock = 0, resultTimer = 0, photo = null, photoDue = -1, photoNow = false;
@@ -75,6 +76,8 @@ function loadLevel(i) {
   world = buildWorld(level); scene.add(world.group);
   camera.fov = level.camera.fov; camera.updateProjectionMatrix();
   applyMood(!!level.night);
+  if (windFx) { windFx.dispose(scene); windFx = null; }
+  if (level.wind) windFx = new WindStreaks(scene, level);
   effects.clear(); resetLevel();
   $('levelTag').textContent = 'Level ' + level.id + ' · ' + level.name;
 }
@@ -253,6 +256,7 @@ function frame(now) {
     glow.intensity = glowLevel * (30 + Math.random() * 6) + (flashT > 0 ? 110 * Math.min(1, flashT / 0.5) : 0);
   }
   effects.update(dt); world.update(clock);
+  if (windFx) windFx.update(dt, camTarget.x, camTarget.y);
   applyCamera(dt);
   sun.position.set(camTarget.x - 14, camTarget.y + 26, 16); sun.target.position.copy(camTarget);
   sky.update(dt, camera.position);
