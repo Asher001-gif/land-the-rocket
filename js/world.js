@@ -14,7 +14,7 @@ export function buildWorld(level) {
   const add = (x, y, z, col) => blocks.push([x, y, z, col]);
   const { start: s, goal: g } = level;
   const moving = !!level.goalMoves;
-  const night = !!level.night;       // night levels: start pad / goal look like plain grass, no beacon   // goal pad is a separate, slidable object on these levels
+  const night = !!level.night;       // night levels: start pad looks like plain grass; the black & white goal IS drawn (on the third island) but no beacon, so it only shows in the flame glow   // goal pad is a separate, slidable object on these levels
 
   for (let i = 0; i < W; i++) {
     const h = level.heights[i]; if (!h) continue;
@@ -27,7 +27,7 @@ export function buildWorld(level) {
         else if (top) {
           if (!night && i >= s.x0 && i < s.x1 && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
           else if (level.fuelPads && level.fuelPads.some((p) => i >= p.x0 && i < p.x1) && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.blue[0] : C.blue[1];
-          else if (!moving && !night && i >= g.x0 && i < g.x1 && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
+          else if (!moving && i >= g.x0 && i < g.x1 && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
           else col = h <= 1 ? pick(C.sand) : pick(C.grass);
         } else col = h <= 1 || j < 0 ? pick(C.sand) : (j === h - 2 ? pick(C.dirt) : pick(C.stone.concat(C.dirt)));
         if (!top && j >= 0 && h > 1 && !inWall) col = pick(C.dirt);

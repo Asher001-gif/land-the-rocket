@@ -52,7 +52,7 @@ const glow = new THREE.PointLight(0xff9a3c, 0, 26, 2); glow.position.set(0, 0, 2
 let night = false, glowLevel = 0, flashT = 0, flashPos = null;
 function applyMood(on) {
   night = on; effects.night = on;
-  hemi.intensity = on ? 0.035 : 1.5; sun.visible = !on; sky.setNight(on);
+  hemi.intensity = on ? 0.008 : 1.5; sun.visible = !on; sky.setNight(on);
   scene.fog.color.setHex(on ? 0x03050a : HORIZON); scene.fog.near = on ? 25 : 80; scene.fog.far = on ? 130 : 320;
   glowLevel = 0; flashT = 0; flashPos = null; glow.intensity = 0;
 }

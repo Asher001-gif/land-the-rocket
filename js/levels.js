@@ -132,12 +132,12 @@ export const LEVELS = [
     width: 100,
     halfDepth: 4,
     night: true,                        // pitch dark: the only light is the rocket's own flame glow (see main.js applyMood)
-    // Four islands in a row (start island + three more), separated by open water. At night every block looks the same: the start pad
-    // and the black & white goal are drawn as plain grass and the goal beacon is off. The goal is on the THIRD island (not the last
+    // Four islands in a row (start island + three more), separated by open water. At night the start pad is plain grass and the goal beacon is off;
+    // the black & white goal pad is drawn on the third island but is nearly invisible until the flame lights it. The goal is on the THIRD island (not the last
     // one), so you have to land on the islands and find it by trying.
     heights: fromSegments(100, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [30, 32, 2], [32, 44, 3], [44, 46, 2], [56, 58, 2], [58, 70, 3], [70, 72, 2], [82, 84, 2], [84, 96, 3], [96, 98, 2]]),
     start: { x0: 5, x1: 8 },
-    goal: { x0: 62, x1: 66 },           // third island, invisible at night
+    goal: { x0: 62, x1: 66 },           // third island; black & white pad is drawn but almost invisible in the dark
     trees: [[3, -3], [12, -4], [16, -3], [34, -4], [40, -3], [60, -4], [68, -3], [86, -4], [92, -3]],
     bounds: { minX: -40, maxX: 150, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
