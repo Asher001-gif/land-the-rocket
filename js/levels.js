@@ -125,4 +125,20 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 100, maxY: 90 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+  {
+    id: 8,
+    name: 'Night Flight',
+    tagline: 'Grandpa session!',
+    width: 60,
+    halfDepth: 4,
+    night: true,                        // pitch dark: the only light is the rocket's own flame glow (see main.js applyMood)
+    // Start island (x 0-20) -> a long stretch of open water -> goal island (x 34-58). At night every block looks the same:
+    // the start pad and the black & white goal are drawn as plain grass, and the goal beacon is off. Find it by feel.
+    heights: fromSegments(60, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [34, 36, 2], [36, 56, 3], [56, 58, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 45, x1: 49 },           // on the far island, invisible at night
+    trees: [[3, -3], [12, -4], [16, -3], [38, -4], [42, -3], [52, -4], [54, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
 ];

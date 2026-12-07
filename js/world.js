@@ -13,7 +13,8 @@ export function buildWorld(level) {
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const add = (x, y, z, col) => blocks.push([x, y, z, col]);
   const { start: s, goal: g } = level;
-  const moving = !!level.goalMoves;   // goal pad is a separate, slidable object on these levels
+  const moving = !!level.goalMoves;
+  const night = !!level.night;       // night levels: start pad / goal look like plain grass, no beacon   // goal pad is a separate, slidable object on these levels
 
   for (let i = 0; i < W; i++) {
     const h = level.heights[i]; if (!h) continue;
@@ -24,9 +25,9 @@ export function buildWorld(level) {
         const top = j === h - 1; let col;
         if (inWall) col = top ? C.pad[0] : pick(C.stone);                    // wall: stone, gold edge under the hole
         else if (top) {
-          if (i >= s.x0 && i < s.x1 && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
+          if (!night && i >= s.x0 && i < s.x1 && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
           else if (level.fuelPads && level.fuelPads.some((p) => i >= p.x0 && i < p.x1) && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.blue[0] : C.blue[1];
-          else if (!moving && i >= g.x0 && i < g.x1 && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
+          else if (!moving && !night && i >= g.x0 && i < g.x1 && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
           else col = h <= 1 ? pick(C.sand) : pick(C.grass);
         } else col = h <= 1 || j < 0 ? pick(C.sand) : (j === h - 2 ? pick(C.dirt) : pick(C.stone.concat(C.dirt)));
         if (!top && j >= 0 && h > 1 && !inWall) col = pick(C.dirt);
@@ -96,7 +97,7 @@ export function buildWorld(level) {
   const beam = new THREE.Mesh(new THREE.BoxGeometry(gw - 0.4, beamH, 3.6),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, depthWrite: false }));
   beam.position.set((g.x0 + g.x1) / 2, goalY + beamH / 2, 0);
-  goalGroup.add(beam);
+  if (!night) goalGroup.add(beam);
   if (moving) {
     const slab = new THREE.BoxGeometry(1, 0.12, 1), wm = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const pad = new THREE.InstancedMesh(slab, wm, gw * 5); let n = 0; const d2 = new THREE.Object3D(), c2 = new THREE.Color();

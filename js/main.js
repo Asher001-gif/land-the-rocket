@@ -36,13 +36,23 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(HORIZON, 80, 320);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1500);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x7a9cc0, 1.5));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x7a9cc0, 1.5);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d6, 2.4);
 sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 90 });
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 const sky = createSky(scene);
+// Night levels: the rocket's flame is the only light. A warm point light follows it (bright while thrusting, a flash on crash/win).
+const glow = new THREE.PointLight(0xff9a3c, 0, 40, 2); glow.position.set(0, 0, 2); scene.add(glow);
+let night = false, glowLevel = 0, flashT = 0, flashPos = null;
+function applyMood(on) {
+  night = on; effects.night = on;
+  hemi.intensity = on ? 0.07 : 1.5; sun.visible = !on; sky.setNight(on);
+  scene.fog.color.setHex(on ? 0x03050a : HORIZON); scene.fog.near = on ? 25 : 80; scene.fog.far = on ? 130 : 320;
+  glowLevel = 0; flashT = 0; flashPos = null; glow.intensity = 0;
+}
 const effects = new Effects(scene);
 const sfx = new Sfx();
 
@@ -64,6 +74,7 @@ function loadLevel(i) {
   if (world) { scene.remove(world.group); world.dispose(); }
   world = buildWorld(level); scene.add(world.group);
   camera.fov = level.camera.fov; camera.updateProjectionMatrix();
+  applyMood(!!level.night);
   effects.clear(); resetLevel();
   $('levelTag').textContent = 'Level ' + level.id + ' · ' + level.name;
 }
@@ -210,10 +221,10 @@ function frame(now) {
     if (firing) effects.exhaust(lander);
     if (mode === 'playing' && prev !== lander.state) {
       if (lander.state === 'crashed') {
-        view.group.visible = false; sfx.explode(); effects.explode(lander.crash.x, lander.crash.y, lander.crash.water);
+        view.group.visible = false; sfx.explode(); effects.explode(lander.crash.x, lander.crash.y, lander.crash.water); flashT = 0.9; flashPos = [lander.crash.x, Math.max(lander.crash.y, 1)];
         resultTimer = 0.45; photo = null; photoDue = 0.3; lander.pending = ['crash', lander.crash.reason];
       } else if (lander.state === 'won') {
-        effects.confetti(lander.x, lander.y); resultTimer = 1.1; photo = null; photoDue = 0.45;
+        effects.confetti(lander.x, lander.y); flashT = 1.6; flashPos = [lander.x, lander.y + 1]; resultTimer = 1.1; photo = null; photoDue = 0.45;
         const t = lander.time; lander.pending = ['win', `Landed in ${t.toFixed(1)} seconds.`];
         if (!progress.completed.includes(level.id)) progress.completed.push(level.id);
         if (!progress.best[level.id] || t < progress.best[level.id]) progress.best[level.id] = t;
@@ -232,6 +243,15 @@ function frame(now) {
     } }
   if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
   view.sync(lander, clock);
+  if (night) {
+    const firing2 = lander.thrusting && lander.state === 'flying';
+    glowLevel += ((firing2 ? 1 : 0) - glowLevel) * Math.min(1, dt * (firing2 ? 18 : 9));
+    flashT = Math.max(0, flashT - dt);
+    const dx = -Math.sin(lander.a), dy = -Math.cos(lander.a);
+    if (flashT > 0 && flashPos) glow.position.set(flashPos[0], flashPos[1], 3);
+    else glow.position.set(lander.x + dx * 1.6, lander.y + dy * 1.6, 2);
+    glow.intensity = glowLevel * (30 + Math.random() * 6) + (flashT > 0 ? 110 * Math.min(1, flashT / 0.5) : 0);
+  }
   effects.update(dt); world.update(clock);
   applyCamera(dt);
   sun.position.set(camTarget.x - 14, camTarget.y + 26, 16); sun.target.position.copy(camTarget);

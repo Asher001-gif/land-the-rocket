@@ -34,7 +34,13 @@ export function createSky(scene) {
   }
   scene.add(clouds);
 
+  const top = dome.material.uniforms.top.value, bottom = dome.material.uniforms.bottom.value;
+  const DAY = [top.getHex(), bottom.getHex()];
   return {
+    setNight(on) {
+      top.setHex(on ? 0x010208 : DAY[0]); bottom.setHex(on ? 0x04060c : DAY[1]);
+      clouds.visible = !on;
+    },
     update(dt, camPos) {
       dome.position.copy(camPos);
       for (const c of clouds.children) {

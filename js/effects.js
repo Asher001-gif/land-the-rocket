@@ -11,6 +11,7 @@ export class Effects {
       this.items.push({ m, vx: 0, vy: 0, vz: 0, life: 0, max: 1, size: 0.2, g: 0, spin: 0 });
     }
     this.next = 0;
+    this.night = false;   // night levels: no grey smoke (only glowing sparks are visible)
   }
 
   emit(x, y, z, vx, vy, vz, life, size, color, g = 0) {
@@ -28,7 +29,7 @@ export class Effects {
         dx * sp + l.vx * 0.4 + j(), dy * sp + l.vy * 0.4 + j(), j() * 0.6,
         0.3 + Math.random() * 0.25, 0.16 + Math.random() * 0.14, Math.random() < 0.5 ? 0xff8a1f : 0xffd93b);
     }
-    if (Math.random() < 0.35) this.emit(l.x + dx * 1.7, l.y + dy * 1.7, 0, dx * 3 + (Math.random() - 0.5), dy * 3, (Math.random() - 0.5), 0.8, 0.28, 0x9aa3ad);
+    if (!this.night && Math.random() < 0.35) this.emit(l.x + dx * 1.7, l.y + dy * 1.7, 0, dx * 3 + (Math.random() - 0.5), dy * 3, (Math.random() - 0.5), 0.8, 0.28, 0x9aa3ad);
   }
 
   explode(x, y, water) {
