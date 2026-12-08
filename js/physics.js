@@ -59,6 +59,7 @@ export class Lander {
     this.shiftTimer = 0; this.shiftTo = null; this.shifted = null;
     this.fuel = L.fuel ? L.fuel.max : 0;                        // fuel levels: remaining fuel (0..max)
     this.refueling = false;
+    this.padDrain = this.rollPads();                            // gamble level: which fuel pads drain instead of refill (re-rolled every restart)
     this.st = 0; this.sy = this.shipLevel(0); this.sv = 0; this.sRise = 0;   // boat level: clock, deck height, deck speed, rise this frame
     this.mt = 0; this.off = 0; this.moverV = 0;                 // moving-island levels: clock, current offset, current speed
     this.stormT = 0; this.strikes = 0;                          // storm levels: seconds since the last strike, number of strikes so far
@@ -91,7 +92,11 @@ export class Lander {
     if (this.level.fuel && this.state !== 'crashed') {
       const F = this.level.fuel;
       this.refueling = false;
-      if (this.state === 'landed' && !inp.up && this.onFuelPad()) { this.refueling = true; this.fuel = Math.min(F.max, this.fuel + F.refill * dt); }
+      if (this.state === 'landed' && !inp.up && this.onFuelPad()) {
+        this.refueling = true;                                   // (the bar looks the same on every pad, so nothing gives away a draining one)
+        if (this.padDrain && this.padDrain[this.fuelPadIndex()]) this.fuel = Math.max(0, this.fuel - F.drain * dt);
+        else this.fuel = Math.min(F.max, this.fuel + F.refill * dt);
+      }
       if (this.fuel <= 0) { this.fuel = 0; inp = { ...inp, up: false }; }   // out of fuel: the engine is dead
       else if (inp.up && !this.grounded0()) this.fuel = Math.max(0, this.fuel - F.burn * dt);
     }
@@ -212,6 +217,19 @@ export class Lander {
   }
 
   // ---- fuel levels ----
+  // Gamble level (level.gamble = { groups, drain }): the blue pads look identical but some DRAIN fuel (`fuel.drain` units/s) instead of refilling it.
+  // `groups` = pad indices per refuel island. Every restart rolls again, with two rules: at least one pad drains (never "all refill"), and every
+  // island keeps at least one pad that refills (so the level can always be won).
+  rollPads() {
+    const G = this.level.gamble; if (!G) return null;
+    const n = (this.level.fuelPads || []).length;
+    for (let tries = 0; tries < 200; tries++) {
+      const d = Array.from({ length: n }, () => Math.random() < 0.5);
+      if (d.some(Boolean) && G.groups.every((g) => g.some((i) => !d[i]))) return d;
+    }
+    const d = new Array(n).fill(false); d[0] = true; return d;      // (unreachable in practice) safe fallback that satisfies the rules
+  }
+  fuelPadIndex() { return (this.level.fuelPads || []).findIndex((p) => this.x - 0.66 >= p.x0 - 0.05 && this.x + 0.66 <= p.x1 + 0.05); }
   onFuelPad() { return (this.level.fuelPads || []).some((p) => this.x - 0.66 >= p.x0 - 0.05 && this.x + 0.66 <= p.x1 + 0.05); }
   grounded0() { return this.state === 'toppling' || this.state === 'won'; }
 
