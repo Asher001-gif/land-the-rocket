@@ -18,12 +18,13 @@ export async function loadRocketGeometry(url) {
 }
 
 export class RocketView {
-  constructor(geometry, ghost = false) {
+  constructor(geometry, ghost = false, tint = null) {
     this.group = new THREE.Group();
     // ghost = the pale "mirror" rocket (level 16): same model, washed out and see-through
     const mat = ghost
       ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.55, emissive: 0x9fc4ff, emissiveIntensity: 0.55 })
       : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    if (tint !== null) mat.color.setHex(tint);       // level 20: the second rocket is tinted so you can tell them apart
     this.model = new THREE.Mesh(geometry, mat);
     this.model.scale.setScalar(ROCKET_SCALE);
     this.model.castShadow = !ghost;

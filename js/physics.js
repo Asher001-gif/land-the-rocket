@@ -152,7 +152,9 @@ export class Lander {
 
   sub(h, inp) {
     const px = this.x, py = this.y, pa = this.a;
-    const target = ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * TURN_SPEED;
+    let target = ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * TURN_SPEED;
+    const Wb = this.level.wobble;       // wobbly levels: tilt feeds on itself, plus a slow nudge that keeps knocking the rocket off balance
+    if (Wb) target += Wb.k * norm(this.a) + Wb.bias * Math.sin(this.time * Wb.freq);
     this.w += (target - this.w) * Math.min(1, h * 10);
     this.a += this.w * h;
 

@@ -13,7 +13,7 @@ export function buildWorld(level) {
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const add = (x, y, z, col) => blocks.push([x, y, z, col]);
   const { start: s, goal: g } = level;
-  const moving = !!level.goalMoves;
+  const moving = !!level.goalMoves, tw = level.twin;   // `twin` (level 20): a second start pad and a second goal block
   const night = !!level.night;       // night levels: start pad looks like plain grass; the black & white goal IS drawn (on the third island) but no beacon, so it only shows in the flame glow   // goal pad is a separate, slidable object on these levels
 
   for (let i = 0; i < W; i++) {
@@ -30,9 +30,9 @@ export function buildWorld(level) {
         const top = j === h - 1; let col;
         if (inWall) col = top ? C.pad[0] : pick(C.stone);                    // wall: stone, gold edge under the hole
         else if (top) {
-          if (!night && i >= s.x0 && i < s.x1 && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
+          if (!night && ((i >= s.x0 && i < s.x1) || (tw && i >= tw.start.x0 && i < tw.start.x1)) && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
           else if (level.fuelPads && level.fuelPads.some((p) => i >= p.x0 && i < p.x1) && Math.abs(k) <= 1) col = (i + k) % 2 === 0 ? C.blue[0] : C.blue[1];
-          else if (!moving && i >= g.x0 && i < g.x1 && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
+          else if (!moving && ((i >= g.x0 && i < g.x1) || (tw && i >= tw.goal.x0 && i < tw.goal.x1)) && Math.abs(k) <= 2) col = (i + k) % 2 === 0 ? C.white[0] : C.black[0];
           else col = h <= 1 ? pick(C.sand) : pick(C.grass);
         } else col = h <= 1 || j < 0 ? pick(C.sand) : (j === h - 2 ? pick(C.dirt) : pick(C.stone.concat(C.dirt)));
         if (!top && j >= 0 && h > 1 && !inWall) col = pick(C.dirt);
@@ -155,6 +155,11 @@ export function buildWorld(level) {
       c2.set((i + k) % 2 === 0 ? C.white[0] : C.black[0]); pad.setColorAt(n++, c2);
     }
     pad.receiveShadow = true; goalGroup.add(pad);
+  }
+  if (tw) {      // level 20: a beam over the second goal too (light green, to match the green-tinted second rocket)
+    const h2 = level.heights[tw.goal.x0], b2 = new THREE.Mesh(new THREE.BoxGeometry(tw.goal.x1 - tw.goal.x0 - 0.4, beamH, 3.6),
+      new THREE.MeshBasicMaterial({ color: 0x9dffb4, transparent: true, opacity: 0.16, depthWrite: false }));
+    b2.position.set((tw.goal.x0 + tw.goal.x1) / 2, h2 + beamH / 2, 0); group.add(b2);
   }
   // Fuel pads (level.fuelPads): a soft blue beam over each blue pad so it is easy to spot from afar.
   for (const p of level.fuelPads || []) {

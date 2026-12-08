@@ -71,6 +71,7 @@ const sfx = new Sfx();
 
 /* ---------- game state ---------- */
 let mode = 'menu', levelIdx = 0, level, world, lander, view, rocketGeo, windFx = null;
+let duo = null, duoView = null, duoDead = false, wonShown = false, camZoom = 1;   // level 20: the second rocket (a second Lander fed the SAME inputs), its view, 'already exploded/frozen', 'win already declared', camera zoom
 let ghost = null, ghostView = null;   // level 16: the pale mirror rocket (a second Lander fed reversed inputs)
 const keys = { left: false, right: false, up: false }, touch = { left: false, right: false, up: false };
 const camTarget = new THREE.Vector3(), camLook = new THREE.Vector3();
@@ -106,18 +107,31 @@ function resetLevel() {
     ghost = new Lander({ ...level, start: { x0: 2 * ax - s.x1, x1: 2 * ax - s.x0 }, goal: { x0: -999, x1: -998 } });
     if (ghostView) { ghostView.group.visible = true; ghostView.sync(ghost, 0); }
   } else { ghost = null; if (ghostView) ghostView.group.visible = false; }
+  if (level.twin) {        // level 20: rocket 2 has its own start pad and goal block but listens to the same keys
+    duo = new Lander({ ...level, start: level.twin.start, goal: level.twin.goal });
+    if (duoView) { duoView.group.visible = true; duoView.sync(duo, 0); }
+  } else { duo = null; if (duoView) duoView.group.visible = false; }
+  duoDead = false; wonShown = false; camZoom = 1;
   effects.clear(); resultTimer = 0; stormFlashT = -1; seenStrikes = 0; setStormFlash(0);
   if (world && world.resetGoal) world.resetGoal();
   snapCamera();
 }
 
 /* ---------- camera ---------- */
-function camOffset() {
+function baseOffset() {
   const o = level.camera.offset, k = Math.max(1, 1.5 - camera.aspect * 0.5 + (camera.aspect < 1 ? (1 - camera.aspect) * 0.8 : 0));
   return new THREE.Vector3(o[0] * k, o[1] * k, o[2] * k);
 }
+const camOffset = () => baseOffset().multiplyScalar(camZoom);
+// Level 20: how far to pull the camera back so both rockets stay on screen (1 = normal distance).
+function zoomTarget() {
+  if (!duo) return 1;
+  const halfW = baseOffset().length() * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+  return Math.max(1, (Math.abs(lander.x - duo.x) / 2 + 9) / (halfW * 0.9));
+}
 const ghostAlive = () => !!ghost && ghost.state !== 'crashed';
 function followTarget() {
+  if (duo) return new THREE.Vector3((lander.x + duo.x) / 2 + 1.5, Math.max(lander.y, duo.y, 4) + 1, 0);   // level 20: frame both rockets
   if (blindOn) return new THREE.Vector3(level.blind.camX, 5, 0);       // level 15: parked on the goal island, the rocket is off screen
   if (ghostAlive()) {       // level 16: keep the mirror line centred so both rockets stay in view, but never let the player leave the screen
     const o = camOffset(), halfW = Math.hypot(o.x, o.y, o.z) * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * 0.95;
@@ -134,13 +148,14 @@ function applyCamera(dt) {
     camera.up.set(0, 1, 0); camera.lookAt(c.x - (camera.aspect > 1 ? 5 : 0), c.y, 0); return;
   }
   const t = followTarget(), f = dt ? 1 - Math.exp(-4 * dt) : 1;
+  camZoom += (zoomTarget() - camZoom) * f;
   camTarget.lerp(t, f);
   camera.position.copy(camTarget).add(camOffset());
   const r = level.camera.roll || 0;
   camera.up.set(Math.sin(r), Math.cos(r), 0);
   camera.lookAt(camTarget);
 }
-function snapCamera() { camTarget.copy(followTarget()); applyCamera(0); }
+function snapCamera() { camZoom = zoomTarget(); camTarget.copy(followTarget()); applyCamera(0); }
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -230,9 +245,12 @@ function snapPhoto() {
 let rocketPointer = null;
 function onRocket(e) {
   const r = renderer.domElement.getBoundingClientRect();
-  const p = new THREE.Vector3(lander.x, lander.y, 0).project(camera);
-  const sx = r.left + (p.x * 0.5 + 0.5) * r.width, sy = r.top + (-p.y * 0.5 + 0.5) * r.height;
-  return Math.hypot(e.clientX - sx, e.clientY - sy) < Math.max(70, r.height * 0.14);
+  return [lander, duo].some((l) => {
+    if (!l) return false;
+    const p = new THREE.Vector3(l.x, l.y, 0).project(camera);
+    const sx = r.left + (p.x * 0.5 + 0.5) * r.width, sy = r.top + (-p.y * 0.5 + 0.5) * r.height;
+    return Math.hypot(e.clientX - sx, e.clientY - sy) < Math.max(70, r.height * 0.14);
+  });
 }
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (mode !== 'playing' || rocketPointer !== null) return;
@@ -264,6 +282,16 @@ for (const b of document.querySelectorAll('#touch button')) {
   b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
 }
 
+/* ---------- win / fail for the finished run (shared by one- and two-rocket levels) ---------- */
+function winRun() {
+  wonShown = true;
+  effects.confetti(lander.x, lander.y); flashT = 1.6; flashPos = [lander.x, lander.y + 1]; resultTimer = 1.1; photo = null; photoDue = 0.45;
+  const t = duo ? Math.max(lander.time, duo.time) : lander.time; lander.pending = ['win', `Landed in ${t.toFixed(1)} seconds.`];
+  if (!progress.completed.includes(level.id)) progress.completed.push(level.id);
+  if (!progress.best[level.id] || t < progress.best[level.id]) progress.best[level.id] = t;
+  save();
+}
+
 /* ---------- main loop ---------- */
 let last = performance.now();
 function frame(now) {
@@ -274,6 +302,8 @@ function frame(now) {
     const prev = lander.state;
     const inp = { left: keys.left || touch.left, right: keys.right || touch.right, up: keys.up || touch.up };
     lander.update(dt, inp);
+    const dprev = duo ? duo.state : '';
+    if (duo) duo.update(dt, inp);                      // level 20: the second rocket gets exactly the same keys (a rocket that has won ignores them)
     if (ghost && ghost.state !== 'crashed') {          // level 16: the mirror copies you, left and right swapped
       ghost.update(dt, { left: inp.right, right: inp.left, up: inp.up });
       if (ghost.thrusting && ghost.state === 'flying') effects.exhaust(ghost);
@@ -286,19 +316,31 @@ function frame(now) {
     if (lander.shifted) { world.moveGoal(lander.shifted.to); lander.shifted = null; }   // fake win: the goal slides away
     const firing = lander.thrusting && lander.state === 'flying';
     if (prev === 'ready' && lander.state === 'flying' && level.sling) effects.launch(lander, (Math.hypot(lander.vx, lander.vy) - level.sling.vMin) / (level.sling.vMax - level.sling.vMin));
-    sfx.setThrust(mode === 'playing' && (firing || lander.charging));
+    const duoFiring = !!duo && duo.thrusting && duo.state === 'flying';
+    sfx.setThrust(mode === 'playing' && (firing || duoFiring || lander.charging));
     if (firing) effects.exhaust(lander);
+    if (duoFiring) effects.exhaust(duo);
     if (mode === 'playing' && prev !== lander.state) {
       if (lander.state === 'crashed') {
         view.group.visible = false; sfx.explode(); effects.explode(lander.crash.x, lander.crash.y, lander.crash.water); flashT = 0.9; flashPos = [lander.crash.x, Math.max(lander.crash.y, 1)];
         resultTimer = 0.45; photo = null; photoDue = 0.3; lander.pending = ['crash', lander.crash.reason];
       } else if (lander.state === 'won') {
-        effects.confetti(lander.x, lander.y); flashT = 1.6; flashPos = [lander.x, lander.y + 1]; resultTimer = 1.1; photo = null; photoDue = 0.45;
-        const t = lander.time; lander.pending = ['win', `Landed in ${t.toFixed(1)} seconds.`];
-        if (!progress.completed.includes(level.id)) progress.completed.push(level.id);
-        if (!progress.best[level.id] || t < progress.best[level.id]) progress.best[level.id] = t;
-        save();
+        if (!duo || duo.state === 'won') winRun(); else effects.confetti(lander.x, lander.y);   // two-rocket level: rocket 1 is parked, rocket 2 still has to land
       }
+    }
+    if (duo && mode === 'playing') {                   // level 20: rocket 2 events
+      if (duo.state === 'crashed' && !duoDead) {       // it crashed: explosion, and the whole mission fails
+        duoDead = true; duoView.group.visible = false; sfx.explode(); effects.explode(duo.crash.x, duo.crash.y, duo.crash.water);
+        if (lander.state !== 'crashed' && !lander.pending) {
+          flashT = 0.9; flashPos = [duo.crash.x, Math.max(duo.crash.y, 1)]; resultTimer = 0.45; photo = null; photoDue = 0.3;
+          lander.crash = duo.crash; lander.pending = ['crash', duo.crash.reason];
+          if (lander.state !== 'won') lander.state = 'crashed';   // freeze rocket 1 where it is (no second explosion)
+        }
+      }
+      if (lander.state === 'crashed' && duo.state !== 'crashed' && duo.state !== 'won') {   // rocket 1 crashed: freeze rocket 2
+        duoDead = true; duo.state = 'crashed'; duo.crash = { x: duo.x, y: duo.y, water: false, reason: '', vx: 0, vy: 0 };
+      }
+      if (duo.state === 'won' && dprev !== 'won') { if (lander.state === 'won' && !wonShown) winRun(); else effects.confetti(duo.x, duo.y); }
     }
     if (lander.pending && mode === 'playing') { resultTimer -= dt; if (resultTimer <= 0) { const [t, s] = lander.pending; lander.pending = null; showResult(t === 'win', s); } }
   }
@@ -329,6 +371,7 @@ function frame(now) {
   }
   if (world.setMover) world.setMover(lander.off);                    // moving-island level: slide the island
   view.sync(lander, clock);
+  if (duo && duoView.group.visible) duoView.sync(duo, clock);
   if (ghost && ghostView.group.visible) ghostView.sync(ghost, clock);
   if (night) {
     const firing2 = lander.thrusting && lander.state === 'flying';
@@ -354,6 +397,7 @@ function frame(now) {
   resize();
   rocketGeo = await loadRocketGeometry('assets/rocket.json');
   view = new RocketView(rocketGeo); scene.add(view.group);
+  duoView = new RocketView(rocketGeo, false, 0x9dffb4); duoView.group.visible = false; scene.add(duoView.group);
   ghostView = new RocketView(rocketGeo, true); ghostView.group.visible = false; scene.add(ghostView.group);
   loadLevel(0); show('menu');
   $('loading').classList.add('hidden');

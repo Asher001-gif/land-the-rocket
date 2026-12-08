@@ -332,4 +332,43 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 140, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+  {
+    id: 19,
+    name: 'Wobbly Rocket',
+    tagline: 'Who left the fins loose?',
+    width: 58,
+    halfDepth: 4,
+    // Same islands as level 2, but the rocket is unstable in flight: every bit of tilt feeds on itself (`k` rad/s of extra spin per radian of
+    // tilt, so a lean snowballs) and a slow back-and-forth nudge (`bias` rad/s, `freq` rad/s) keeps knocking it off balance, so it slowly
+    // spins out of control and you must keep correcting it. Your own turning (2.3 rad/s) always beats the wobble, but only if you stay on it.
+    // Physics in `Lander.sub` (`js/physics.js`). On the ground the rocket sits still.
+    heights: fromSegments(58, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [32, 34, 2], [34, 54, 3], [54, 56, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 42, x1: 46 },
+    wobble: { k: 0.55, bias: 0.5, freq: 0.9 },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; The rocket wobbles: keep correcting it!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; The rocket wobbles: keep correcting it!' },
+    trees: [[3, -3], [12, -4], [16, -3], [35, -4], [38, -3], [50, -4], [52, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
+    id: 20,
+    name: 'Two Rockets',
+    tagline: 'Double trouble.',
+    width: 98,
+    halfDepth: 4,
+    // Two rockets, ONE set of controls: both rotate and thrust together. Rocket 1 (normal colours) starts on island 1 and must land on the
+    // black & white block of island 3; rocket 2 (green tint, `twin`) starts on island 2 and must land on its own block on island 4 (higher, and
+    // a bit further away). A rocket that lands on its own block stops listening to you, then the other one is yours alone. If EITHER rocket
+    // crashes the mission fails; you win when both are on their blocks. The camera follows the pair and zooms out as they drift apart.
+    // `twin: { start, goal }` in `js/levels.js`; second Lander + camera + win/lose rules in `js/main.js`, pads and beams in `js/world.js`.
+    heights: fromSegments(98, [[0, 2, 1], [2, 16, 3], [16, 18, 2], [24, 26, 2], [26, 40, 3], [40, 42, 2], [48, 50, 2], [50, 64, 3], [64, 66, 2], [72, 74, 3], [74, 94, 4], [94, 96, 3]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 56, x1: 60 },           // rocket 1: island 3
+    twin: { start: { x0: 30, x1: 33 }, goal: { x0: 86, x1: 90 } },   // rocket 2: starts on island 2, lands on island 4
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Both rockets obey: land each on its own black &amp; white block!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Both rockets obey: land each on its own block!' },
+    trees: [[3, -3], [12, -4], [28, -4], [37, -3], [52, -4], [60, -3], [78, -4], [91, -3]],
+    bounds: { minX: -40, maxX: 140, maxY: 60 },
+    camera: { offset: [8, 6.5, 20], roll: 0, fov: 45 },
+  },
 ];
