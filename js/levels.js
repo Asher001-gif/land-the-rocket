@@ -288,4 +288,48 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 100, maxY: 40 },
     camera: { offset: [9, 7, 28], roll: 0, fov: 45 },
   },
+  {
+    id: 17,
+    name: 'Tower Landing',
+    tagline: "Don't look down!",
+    width: 40,
+    halfDepth: 4,
+    // Start at sea level (a low sandy islet, 1 high). The goal is the 2-block-wide top of a very tall, thin stone tower (32 high) on a
+    // small islet further along: the black & white block is only just wider than the rocket's fins (~1.3), so there is almost no margin.
+    // Wind works like levels 9/10 (blows towards -X, i.e. back towards the start): gentle near the sea, much stronger higher up, and the
+    // engine weakens with height too. The ramp (`y0`..`y1`) is much longer than the tower, so the wind at the top is strong but still beatable (a headless test bot lands it).
+    // `tall` marks the tower columns; `tallK` = which Z rows they fill (the tower is drawn right under the flight plane so the rocket
+    // visibly stands on top of it).
+    heights: fromSegments(40, [[0, 16, 1], [24, 28, 1], [30, 34, 1], [28, 30, 32]]),
+    tall: fromSegments(40, [[28, 30, 1]]),
+    tallK: [-1, 1],
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 28, x1: 30 },           // top of the tower
+    wind: { dir: -1, a0: 0.8, a1: 5, y0: 3, y1: 80, thrustMin: 0.6 },
+    beamH: 30,
+    trees: [[3, -3], [12, -4], [25, -3], [32, -4]],
+    bounds: { minX: -40, maxX: 80, maxY: 70 },
+    camera: { offset: [8, 7, 22], roll: 0, fov: 45 },
+  },
+  {
+    id: 18,
+    name: 'Storm Cloud',
+    tagline: "It's a bit cloudy",
+    width: 50,
+    halfDepth: 4,
+    // Three islands in a row, goal on the THIRD, which drifts left and right over the water like level 13 (`mover`; it is not part of
+    // `heights`). Dark clouds drift around behind the flight plane. Every `storm.period` seconds (counted from the moment you press Play)
+    // the clouds flash and thunder rolls: a rocket that is IN THE AIR at that moment is struck and destroyed, a rocket standing on the
+    // ground (any island, including the moving one) is safe. The clouds flicker a few times just before each strike as a warning
+    // (`storm.warn` seconds). Physics in `Lander.updateStorm`, clouds/bolt in `world.js`, flash/thunder in `main.js` / `audio.js`.
+    heights: fromSegments(50, [[0, 2, 1], [2, 16, 3], [16, 18, 2], [26, 28, 2], [28, 40, 3], [40, 42, 2]]),
+    mover: { bx: 54, heights: fromSegments(18, [[0, 2, 2], [2, 16, 3], [16, 18, 1]]), amp: 6, period: 7 },
+    storm: { period: 6, warn: 0.8 },
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 60, x1: 64 },           // on the moving third island (position when it is centred; the pad moves with it)
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Lightning every 6 seconds: be on the ground when the clouds flash!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Lightning every 6 seconds: be on the ground when the clouds flash!' },
+    trees: [[3, -3], [10, -4], [14, -3], [30, -4], [36, -3]],
+    bounds: { minX: -40, maxX: 140, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
 ];

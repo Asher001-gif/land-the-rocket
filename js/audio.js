@@ -104,6 +104,28 @@ export class Sfx {
     setTimeout(() => { try { T.master.disconnect(); } catch (e) { /* ignore */ } }, 300);
   }
 
+  // Thunder (storm levels), synthesized so no extra audio file is needed: a sharp crack, then a deep rumble that rolls away.
+  thunder() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    if (!this.noise) {
+      const n = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 4), ctx.sampleRate), d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = n;
+    }
+    const layer = (type, f0, f1, vol, attack, dur, delay) => {
+      const src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain(), st = t + delay;
+      src.buffer = this.noise; flt.type = type;
+      flt.frequency.setValueAtTime(f0, st); flt.frequency.exponentialRampToValueAtTime(f1, st + dur);
+      g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(vol, st + attack); g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+      src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+      src.start(st, Math.random() * 0.5); src.stop(st + dur + 0.1);
+    };
+    layer('highpass', 3000, 500, 0.8, 0.004, 0.4, 0);        // the crack
+    layer('lowpass', 1100, 70, 1.0, 0.04, 2.8, 0.06);        // main rumble
+    layer('lowpass', 420, 45, 0.85, 0.45, 2.6, 0.55);        // the roll that follows
+  }
+
   explode() {
     if (!this.ctx || !this.buf.explosion) return;
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain();

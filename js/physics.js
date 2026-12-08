@@ -51,6 +51,7 @@ export class Lander {
     this.fuel = L.fuel ? L.fuel.max : 0;                        // fuel levels: remaining fuel (0..max)
     this.refueling = false;
     this.mt = 0; this.off = 0; this.moverV = 0;                 // moving-island levels: clock, current offset, current speed
+    this.stormT = 0; this.strikes = 0;                          // storm levels: seconds since the last strike, number of strikes so far
     this.lift = 0; this.padOn = false;                          // switch-gate levels: how far the gate is raised / is the pad pressed
     this.x = (L.start.x0 + L.start.x1) / 2;
     this.y = L.sling ? this.H(this.x) + L.sling.h : (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;   // sling levels: rocket sits in a ring above the ground
@@ -84,6 +85,7 @@ export class Lander {
       if (this.fuel <= 0) { this.fuel = 0; inp = { ...inp, up: false }; }   // out of fuel: the engine is dead
       else if (inp.up && !this.grounded0()) this.fuel = Math.max(0, this.fuel - F.burn * dt);
     }
+    if (this.level.storm && this.state !== 'crashed' && this.state !== 'won') this.updateStorm(dt);
     if (this.state === 'crashed') return;
     if (this.level.mover) this.updateMover(dt);
     if (this.state === 'toppling') return this.topple(dt);
@@ -102,6 +104,15 @@ export class Lander {
 
     this.checkBounds();
     this.checkNearGoal();
+  }
+
+  // Storm levels (level.storm = { period, warn }): every `period` seconds lightning strikes (main.js flashes the sky and plays thunder when
+  // `strikes` goes up). A rocket that is in the air at that moment is destroyed; one resting on the ground is safe.
+  updateStorm(dt) {
+    this.stormT += dt;
+    if (this.stormT < this.level.storm.period) return;
+    this.stormT -= this.level.storm.period; this.strikes++;
+    if (this.state === 'flying') this.doCrash('Struck by lightning! Be on the ground when the clouds flash.');
   }
 
   // Moving-island levels (level.mover = { bx, heights, amp, period }): the island swings left and right in a sine wave. A rocket that is

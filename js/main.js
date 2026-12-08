@@ -50,11 +50,21 @@ const sky = createSky(scene);
 // Night levels: the rocket's flame is the only light. A warm point light follows it (bright while thrusting, a flash on crash/win).
 const glow = new THREE.PointLight(0xff9a3c, 0, 26, 2); glow.position.set(0, 0, 2); scene.add(glow);
 let night = false, glowLevel = 0, flashT = 0, flashPos = null;
-function applyMood(on) {
-  night = on; effects.night = on;
-  hemi.intensity = on ? 0.008 : 1.5; sun.visible = !on; sky.setNight(on);
-  scene.fog.color.setHex(on ? 0x03050a : HORIZON); scene.fog.near = on ? 25 : 80; scene.fog.far = on ? 130 : 320;
+let hemiBase = 1.5, stormFlashT = -1, seenStrikes = 0, lastFlash = 0;   // storm levels: base light, lightning flash clock (-1 = none), strikes already shown, last flash strength
+function applyMood(on, stormy) {
+  night = on; effects.night = on; stormy = !!stormy && !on;
+  hemiBase = on ? 0.008 : stormy ? 0.8 : 1.5; hemi.intensity = hemiBase; sun.visible = !on; sun.intensity = stormy ? 0.9 : 2.4;
+  sky.setNight(on); sky.setStorm(stormy);
+  scene.fog.color.setHex(on ? 0x03050a : stormy ? 0x59606e : HORIZON); scene.fog.near = on ? 25 : stormy ? 55 : 80; scene.fog.far = on ? 130 : stormy ? 260 : 320;
   glowLevel = 0; flashT = 0; flashPos = null; glow.intensity = 0;
+  stormFlashT = -1; seenStrikes = 0; setStormFlash(0);
+}
+// Lightning: 0..1 strength lights the whole scene, the clouds and a white overlay for a moment.
+function setStormFlash(v) {
+  if (v === 0 && lastFlash === 0) return;
+  lastFlash = v; hemi.intensity = hemiBase + v * 4; world && world.setFlash(v); sky.setFlash(v);
+  if (v > 0) scene.fog.color.copy(sky.horizon);
+  $('stormFlash').style.opacity = (v * 0.55).toFixed(3);
 }
 const effects = new Effects(scene);
 const sfx = new Sfx();
@@ -81,7 +91,7 @@ function loadLevel(i) {
   if (world) { scene.remove(world.group); world.dispose(); }
   world = buildWorld(level); scene.add(world.group);
   camera.fov = level.camera.fov; camera.updateProjectionMatrix();
-  applyMood(!!level.night); applyDevice();
+  applyMood(!!level.night, !!level.storm); applyDevice();
   if (windFx) { windFx.dispose(scene); windFx = null; }
   if (level.wind) windFx = new WindStreaks(scene, level);
   effects.clear(); resetLevel();
@@ -96,7 +106,7 @@ function resetLevel() {
     ghost = new Lander({ ...level, start: { x0: 2 * ax - s.x1, x1: 2 * ax - s.x0 }, goal: { x0: -999, x1: -998 } });
     if (ghostView) { ghostView.group.visible = true; ghostView.sync(ghost, 0); }
   } else { ghost = null; if (ghostView) ghostView.group.visible = false; }
-  effects.clear(); resultTimer = 0;
+  effects.clear(); resultTimer = 0; stormFlashT = -1; seenStrikes = 0; setStormFlash(0);
   if (world && world.resetGoal) world.resetGoal();
   snapCamera();
 }
@@ -272,6 +282,7 @@ function frame(now) {
       }
       if (ghost.state === 'crashed') { ghostView.group.visible = false; sfx.explode(); effects.explode(ghost.crash.x, ghost.crash.y, ghost.crash.water); }
     }
+    if (level.storm && lander.strikes !== seenStrikes) { seenStrikes = lander.strikes; stormFlashT = 0; sfx.thunder(); world.strike(lander.x); }   // lightning!
     if (lander.shifted) { world.moveGoal(lander.shifted.to); lander.shifted = null; }   // fake win: the goal slides away
     const firing = lander.thrusting && lander.state === 'flying';
     if (prev === 'ready' && lander.state === 'flying' && level.sling) effects.launch(lander, (Math.hypot(lander.vx, lander.vy) - level.sling.vMin) / (level.sling.vMax - level.sling.vMin));
@@ -304,6 +315,18 @@ function frame(now) {
     if (showPow) $('powerBar').style.clipPath = `inset(0 ${(100 - Math.max(0, Math.min(1, lander.charge)) * 100).toFixed(1)}% 0 0)`; }
   if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
   if (blindOn && lander.x >= level.blind.revealX) blindOn = false;     // level 15: the rocket arrived, the camera follows it again
+  if (level.storm && mode !== 'menu' && mode !== 'levels') {
+    let fl = 0;
+    if (stormFlashT >= 0) {            // the strike: two quick flickers, then a fade
+      stormFlashT += dt; const t = stormFlashT;
+      fl = t < 0.09 ? 1 : t < 0.16 ? 0.12 : t < 0.3 ? 1 : Math.max(0, 1 - (t - 0.3) / 0.5);
+      if (t > 0.8) { stormFlashT = -1; fl = 0; }
+    } else if (lander.state !== 'crashed' && lander.state !== 'won') {   // warning: the clouds flicker faintly just before the next strike
+      const left = level.storm.period - lander.stormT, w = level.storm.warn || 0.8;
+      if (left < w && ((left < w && left > w - 0.08) || (left < w * 0.62 && left > w * 0.62 - 0.08) || (left < w * 0.25 && left > w * 0.25 - 0.08))) fl = 0.3;
+    }
+    setStormFlash(mode === 'paused' ? 0 : fl);
+  }
   if (world.setMover) world.setMover(lander.off);                    // moving-island level: slide the island
   view.sync(lander, clock);
   if (ghost && ghostView.group.visible) ghostView.sync(ghost, clock);

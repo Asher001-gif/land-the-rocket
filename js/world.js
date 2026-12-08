@@ -19,7 +19,8 @@ export function buildWorld(level) {
   for (let i = 0; i < W; i++) {
     const h = level.heights[i]; if (!h) continue;
     if (level.tall && level.tall[i]) {   // free-standing stone pillar: full height down to the seabed, only 3 blocks deep and BEHIND the flight plane so it never hides the rocket
-      for (let k = -3; k <= -1; k++) for (let j = -2; j < h; j++) add(i + 0.5, j + 0.5, k, j === h - 1 ? C.pad[0] : pick(C.stone));
+      const tk = level.tallK || [-3, -1], onGoal = i >= g.x0 && i < g.x1;   // `tallK` = Z rows the pillar fills; a pillar can carry the goal (level 17)
+      for (let k = tk[0]; k <= tk[1]; k++) for (let j = -2; j < h; j++) add(i + 0.5, j + 0.5, k, j === h - 1 ? (onGoal ? ((i + k) % 2 === 0 ? C.white[0] : C.black[0]) : C.pad[0]) : pick(C.stone));
       continue;
     }
     for (let k = -K; k <= K; k++) {
@@ -193,6 +194,28 @@ export function buildWorld(level) {
     }
   }
 
+  // Storm levels (level.storm): dark block clouds drifting around behind the flight plane (so they never hide the rocket). They light up
+  // when lightning strikes (`setFlash`), and `strike(x)` draws a jagged bolt from the clouds down to the water near x.
+  let stormGroup = null, cloudMat = null, cloudGeo = null, boltGroup = null, boltMat = null, boltT = 0, flashV = 0;
+  const cloudList = [], cloudSpan = W + 140;
+  if (level.storm) {
+    stormGroup = new THREE.Group(); group.add(stormGroup);
+    cloudMat = new THREE.MeshLambertMaterial({ color: 0x2b2f3a, emissive: 0x000000 }); cloudGeo = new THREE.BoxGeometry(1, 1, 1);
+    for (let c = 0; c < 20; c++) {
+      const cloud = new THREE.Group(), parts = 5 + Math.floor(rnd() * 4);
+      for (let p = 0; p < parts; p++) {
+        const m = new THREE.Mesh(cloudGeo, cloudMat);
+        m.scale.set(4 + rnd() * 6, 2 + rnd() * 2.2, 3 + rnd() * 4); m.position.set((p - parts / 2) * 3.6 + rnd() * 2, rnd() * 1.6, rnd() * 3);
+        cloud.add(m);
+      }
+      cloud.position.set(-70 + rnd() * cloudSpan, 12 + rnd() * 9, -(7 + rnd() * 14));
+      cloudList.push({ cloud, by: cloud.position.y, sp: (0.5 + rnd() * 1.3) * (rnd() < 0.35 ? -1 : 1), ph: rnd() * 6.28 });
+      stormGroup.add(cloud);
+    }
+    boltMat = new THREE.MeshBasicMaterial({ color: 0xf2f6ff, transparent: true, opacity: 1, depthWrite: false, fog: false });
+    boltGroup = new THREE.Group(); boltGroup.visible = false; group.add(boltGroup);
+  }
+
   // Water: a lively low-poly inner sea plus a huge flat ocean to the horizon
   const waterMat = new THREE.MeshLambertMaterial({ color: 0x2f86dc, flatShading: true, transparent: true, opacity: 0.86 });
   const inner = new THREE.PlaneGeometry(240, 240, 80, 80); inner.rotateX(-Math.PI / 2);
@@ -206,16 +229,37 @@ export function buildWorld(level) {
     group,
     setGate(lift, pressed) { if (gateGroup) { gateGroup.position.y = lift; padMat.color.set(pressed ? 0x3ad05a : 0xe03a3a); } },
     setMover(off) { if (moverGroup) moverGroup.position.x = level.mover.bx + off; },   // moving-island levels
+    setFlash(v) { flashV = v; if (cloudMat) cloudMat.emissive.setRGB(v * 0.75, v * 0.8, v * 0.95); },   // storm levels: clouds glow during a flash
+    strike(x) {          // storm levels: a jagged white bolt from the clouds down to the sea, close to x, just behind the flight plane
+      if (!boltGroup) return;
+      while (boltGroup.children.length) { const m = boltGroup.children.pop(); m.geometry.dispose(); }
+      let bx = x + (Math.random() * 2 - 1) * 7, y = 26;
+      while (y > 0) {
+        const seg = 2 + Math.random() * 2.5, nx = bx + (Math.random() * 2 - 1) * 2.2, len = Math.hypot(nx - bx, seg);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, len, 0.34), boltMat);
+        m.position.set((bx + nx) / 2, y - seg / 2, -2); m.rotation.z = Math.atan2(nx - bx, seg);
+        boltGroup.add(m); bx = nx; y -= seg;
+      }
+      boltT = 0.55; boltGroup.visible = true; boltMat.opacity = 1;
+    },
     moveGoal(to) { goalTarget = to.x0 - g.x0; },          // slide the goal to a new spot
     resetGoal() { goalCur = goalTarget = 0; goalGroup.position.x = 0; },
     update(t) {
       const dt = lastT === null ? 0 : Math.min(0.05, t - lastT); lastT = t;
       if (goalCur !== goalTarget) { goalCur += (goalTarget - goalCur) * Math.min(1, dt * 3.5); if (Math.abs(goalTarget - goalCur) < 0.01) goalCur = goalTarget; goalGroup.position.x = goalCur; }
+      if (stormGroup) {
+        for (const c of cloudList) {
+          c.cloud.position.x += c.sp * dt;
+          if (c.cloud.position.x > cloudSpan - 70) c.cloud.position.x = -70; else if (c.cloud.position.x < -70) c.cloud.position.x = cloudSpan - 70;
+          c.cloud.position.y = c.by + Math.sin(t * 0.35 + c.ph) * 0.9;
+        }
+        if (boltT > 0) { boltT -= dt; boltMat.opacity = Math.max(0, Math.min(1, boltT / 0.3)); if (boltT <= 0) boltGroup.visible = false; }
+      }
       if (arrowMat) arrowMat.color.setHSL(0.13, 1, 0.5 + 0.12 * Math.sin(t * 5));   // gentle pulse
       const p = inner.attributes.position.array;
       for (let i = 0; i < p.length; i += 3) p[i + 1] = Math.sin(base[i] * 0.45 + t * 1.4) * 0.07 + Math.cos(base[i + 2] * 0.5 + t * 1.1) * 0.07;
       inner.attributes.position.needsUpdate = true;
     },
-    dispose() { if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
+    dispose() { if (cloudMat) { cloudMat.dispose(); cloudGeo.dispose(); boltMat.dispose(); } if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
   };
 }

@@ -36,7 +36,13 @@ export function createSky(scene) {
 
   const top = dome.material.uniforms.top.value, bottom = dome.material.uniforms.bottom.value;
   const DAY = [top.getHex(), bottom.getHex()];
+  const STORM = [0x1c212d, 0x59606e], LIGHT = new THREE.Color(0xdbe6ff);
+  let stormOn = false;
   return {
+    horizon: bottom,                     // live colour of the horizon (the fog follows it during lightning flashes)
+    // Storm levels: a dark grey sky and no white clouds (the level draws its own dark ones). Call after setNight.
+    setStorm(on) { stormOn = on; if (on) { top.setHex(STORM[0]); bottom.setHex(STORM[1]); clouds.visible = false; } },
+    setFlash(v) { if (!stormOn) return; top.setHex(STORM[0]).lerp(LIGHT, v * 0.7); bottom.setHex(STORM[1]).lerp(LIGHT, v * 0.9); },
     setNight(on) {
       top.setHex(on ? 0x010208 : DAY[0]); bottom.setHex(on ? 0x04060c : DAY[1]);
       clouds.visible = !on;
