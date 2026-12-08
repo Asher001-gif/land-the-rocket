@@ -217,17 +217,17 @@ export class Lander {
   }
 
   // ---- fuel levels ----
-  // Gamble level (level.gamble = { groups, drain }): the blue pads look identical but some DRAIN fuel (`fuel.drain` units/s) instead of refilling it.
-  // `groups` = pad indices per refuel island. Every restart rolls again, with two rules: at least one pad drains (never "all refill"), and every
-  // island keeps at least one pad that refills (so the level can always be won).
+  // Gamble level (level.gamble = { groups }): the blue pads look identical but some DRAIN fuel (`fuel.drain` units/s) instead of refilling it.
+  // `groups` = pad indices per refuel island. Every restart rolls again, with one rule per island: at least one pad drains AND at least one pad
+  // refills (so it is a real gamble, but the level can always be won).
   rollPads() {
     const G = this.level.gamble; if (!G) return null;
     const n = (this.level.fuelPads || []).length;
     for (let tries = 0; tries < 200; tries++) {
       const d = Array.from({ length: n }, () => Math.random() < 0.5);
-      if (d.some(Boolean) && G.groups.every((g) => g.some((i) => !d[i]))) return d;
+      if (G.groups.every((g) => g.some((i) => d[i]) && g.some((i) => !d[i]))) return d;
     }
-    const d = new Array(n).fill(false); d[0] = true; return d;      // (unreachable in practice) safe fallback that satisfies the rules
+    return Array.from({ length: n }, (_, i) => i % 2 === 0);        // (unreachable in practice) safe fallback that satisfies the rule
   }
   fuelPadIndex() { return (this.level.fuelPads || []).findIndex((p) => this.x - 0.66 >= p.x0 - 0.05 && this.x + 0.66 <= p.x1 + 0.05); }
   onFuelPad() { return (this.level.fuelPads || []).some((p) => this.x - 0.66 >= p.x0 - 0.05 && this.x + 0.66 <= p.x1 + 0.05); }

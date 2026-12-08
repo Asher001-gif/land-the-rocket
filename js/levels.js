@@ -398,16 +398,16 @@ export const LEVELS = [
     tagline: 'This is why you should never ignore advice from adults.',
     width: 106,
     halfDepth: 4,
-    // Same four islands as level 6 (start -> two refuel islands -> goal) and the same fuel bar, but each refuel island has TWO identical blue pads and
+    // Same four islands as level 6 (start -> two refuel islands -> goal) and the same fuel bar, but each refuel island has THREE identical blue pads and
     // some of them secretly DRAIN fuel (`fuel.drain`/s) instead of refilling it. Nothing in the UI tells them apart (the bar reacts the same way on
-    // any pad; you only notice from the number going down). Every restart re-rolls which pads drain (`Lander.rollPads` in js/physics.js): at least one
-    // pad drains, and each island keeps at least one refilling pad so the level is always winnable. `gamble.groups` = pad indices per island.
+    // any pad; you only notice from the number going down). Every restart re-rolls which pads drain (`Lander.rollPads` in js/physics.js): each island always has at
+    // least one draining pad AND at least one refilling pad, so it is a real gamble but always winnable. `gamble.groups` = pad indices per island.
     heights: fromSegments(106, [[0, 2, 1], [2, 16, 3], [16, 18, 2], [28, 30, 2], [30, 44, 3], [44, 46, 2], [56, 58, 2], [58, 72, 3], [72, 74, 2], [84, 86, 2], [86, 104, 3], [104, 106, 1]]),
     start: { x0: 5, x1: 8 },
     goal: { x0: 94, x1: 98 },
     fuel: { max: 100, burn: 19, refill: 22, drain: 26 },
-    fuelPads: [{ x0: 31, x1: 35 }, { x0: 39, x1: 43 }, { x0: 59, x1: 63 }, { x0: 67, x1: 71 }],
-    gamble: { groups: [[0, 1], [2, 3]] },
+    fuelPads: [{ x0: 30, x1: 34 }, { x0: 35, x1: 39 }, { x0: 40, x1: 44 }, { x0: 58, x1: 62 }, { x0: 63, x1: 67 }, { x0: 68, x1: 72 }],
+    gamble: { groups: [[0, 1, 2], [3, 4, 5]] },
     trees: [[3, -3], [12, -4], [37, -4], [70, -3], [87, -4], [100, -3]],
     bounds: { minX: -40, maxX: 150, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
