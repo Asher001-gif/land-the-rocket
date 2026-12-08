@@ -83,7 +83,7 @@ export const WIN_LINES = [
   "Is it a bird? Is it a plane? No, it's a flex. 🔥",
   'Landing so good it deserves a replay. 💀🔥',
   'W landing.',
-  'Scored 100/100 or landed a rocket. Bro, the next day:',
+  'Score 100/100 or land a rocket. Bro, next day:',
 ];
 
 // Picks a random line, never the same one twice in a row for the same list.
