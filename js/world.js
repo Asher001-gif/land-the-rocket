@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { SHIP_MESH } from './shipmesh.js';
 
 const C = {
   grass: [0x6cc04a, 0x62b643, 0x74c853], dirt: [0x8a5a35, 0x7f522f], sand: [0xe8d89a, 0xe2d08c],
@@ -137,6 +138,34 @@ export function buildWorld(level) {
     moverGroup = new THREE.Group(); moverGroup.add(moverMesh); moverGroup.position.x = M.bx; group.add(moverGroup);
   }
 
+  // Boat level (level.ship): the carrier mesh (js/shipmesh.js) in a group that main.js lifts up and down with the waves (world.setShip). The deck top sits
+  // at the group's y = 0, so the black & white pad and the goal beam are children of the same group and ride along.
+  let shipGroup = null, shipGeo = null, shipMat = null, padGeo = null, padMat2 = null;
+  if (level.ship) {
+    const S = level.ship, pal = [0x7c8798, 0x454b55, 0x8f3a34, 0xe8e8ec], m = SHIP_MESH, c3 = new THREE.Color();
+    const pos = new Float32Array(m.t.length * 3), cl = new Float32Array(m.t.length * 3);
+    m.t.forEach((vi, n) => {
+      pos.set([m.v[vi * 3], m.v[vi * 3 + 1], m.v[vi * 3 + 2]], n * 3);
+      c3.set(pal[m.c[Math.floor(n / 3)]]); cl.set([c3.r, c3.g, c3.b], n * 3);
+    });
+    shipGeo = new THREE.BufferGeometry();
+    shipGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); shipGeo.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+    shipGeo.computeVertexNormals();                                   // non-indexed -> flat, low-poly shading
+    shipMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const hull = new THREE.Mesh(shipGeo, shipMat); hull.castShadow = hull.receiveShadow = true;
+    shipGroup = new THREE.Group(); shipGroup.add(hull);
+    const gw2 = g.x1 - g.x0; padGeo = new THREE.BoxGeometry(1, 0.12, 1); padMat2 = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const pad = new THREE.InstancedMesh(padGeo, padMat2, gw2 * 3), pd = new THREE.Object3D(), pc = new THREE.Color(); let pn = 0;
+    for (let i = 0; i < gw2; i++) for (let k = -1; k <= 1; k++) {
+      pd.position.set(g.x0 - S.bx + i + 0.5, 0.06, k); pd.updateMatrix(); pad.setMatrixAt(pn, pd.matrix);
+      pc.set((i + k) % 2 === 0 ? C.white[0] : C.black[0]); pad.setColorAt(pn++, pc);
+    }
+    pad.receiveShadow = true; shipGroup.add(pad);
+    const bm = new THREE.Mesh(new THREE.BoxGeometry(gw2 - 0.4, level.beamH || 16, 3.6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, depthWrite: false }));
+    bm.position.set((g.x0 + g.x1) / 2 - S.bx, (level.beamH || 16) / 2, 0); shipGroup.add(bm);
+    shipGroup.position.set(S.bx, S.base, 0); group.add(shipGroup);
+  }
+
   // Goal beacon: a soft light beam so the winning block is easy to spot. On `goalMoves` levels the beam and the
   // black & white pad live in their own group so the whole goal can slide to a new place.
   const gw = g.x1 - g.x0, goalY = g.y !== undefined ? g.y : level.heights[g.x0], beamH = level.beamH || 16;
@@ -146,7 +175,7 @@ export function buildWorld(level) {
   beam.position.set((g.x0 + g.x1) / 2, goalY + beamH / 2, 0);
   if (moverGroup) {      // moving island: the beam rides on it too
     const M = level.mover; beam.position.set((g.x0 + g.x1) / 2 - M.bx, M.heights[Math.floor(g.x0 - M.bx)] + beamH / 2, 0); moverGroup.add(beam);
-  } else if (!night) goalGroup.add(beam);
+  } else if (!night && !level.ship) goalGroup.add(beam);
   if (moving) {
     const slab = new THREE.BoxGeometry(1, 0.12, 1), wm = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const pad = new THREE.InstancedMesh(slab, wm, gw * 5); let n = 0; const d2 = new THREE.Object3D(), c2 = new THREE.Color();
@@ -233,6 +262,7 @@ export function buildWorld(level) {
   return {
     group,
     setGate(lift, pressed) { if (gateGroup) { gateGroup.position.y = lift; padMat.color.set(pressed ? 0x3ad05a : 0xe03a3a); } },
+    setShip(y) { if (shipGroup) shipGroup.position.y = y; },          // boat level: lift the ship to the current wave height
     setMover(off) { if (moverGroup) moverGroup.position.x = level.mover.bx + off; },   // moving-island levels
     setFlash(v) { flashV = v; if (cloudMat) cloudMat.emissive.setRGB(v * 0.75, v * 0.8, v * 0.95); },   // storm levels: clouds glow during a flash
     strike(x) {          // storm levels: a jagged white bolt from the clouds down to the sea, close to x, just behind the flight plane
@@ -265,6 +295,6 @@ export function buildWorld(level) {
       for (let i = 0; i < p.length; i += 3) p[i + 1] = Math.sin(base[i] * 0.45 + t * 1.4) * 0.07 + Math.cos(base[i + 2] * 0.5 + t * 1.1) * 0.07;
       inner.attributes.position.needsUpdate = true;
     },
-    dispose() { if (cloudMat) { cloudMat.dispose(); cloudGeo.dispose(); boltMat.dispose(); } if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
+    dispose() { if (shipGeo) { shipGeo.dispose(); shipMat.dispose(); padGeo.dispose(); padMat2.dispose(); } if (cloudMat) { cloudMat.dispose(); cloudGeo.dispose(); boltMat.dispose(); } if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
   };
 }

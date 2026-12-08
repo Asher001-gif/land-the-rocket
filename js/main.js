@@ -369,6 +369,7 @@ function frame(now) {
     }
     setStormFlash(mode === 'paused' ? 0 : fl);
   }
+  if (world.setShip) world.setShip(lander.sy);                       // boat level: lift the ship to the current wave height
   if (world.setMover) world.setMover(lander.off);                    // moving-island level: slide the island
   view.sync(lander, clock);
   if (duo && duoView.group.visible) duoView.sync(duo, clock);

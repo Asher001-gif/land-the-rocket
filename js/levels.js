@@ -371,4 +371,24 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 140, maxY: 60 },
     camera: { offset: [8, 6.5, 20], roll: 0, fov: 45 },
   },
+  {
+    id: 21,
+    name: 'Rocking Boat',
+    tagline: 'Land on the boat, they said.',
+    width: 58,
+    halfDepth: 4,
+    // Start island (x 0-20), open water, then a small aircraft carrier (the `ship`, built from Aircraft_carrier.blend) rocking on the waves. It is not
+    // part of `heights`. The deck's height keeps changing: base + a sum of sine waves `waves: [amp, period s, phase]`, so it swings between roughly
+    // 0.5 and 2.9 blocks above the water. `cols` is the surface height ABOVE the deck for each block along the ship (bow first): 0 = flat deck, and the
+    // island superstructure at the stern is solid (1.2 above the deck), so don't clip it. The black & white pad is on the deck (`goal`, in world X).
+    // Physics: `Lander.shipLevel` / `updateShip` / `H` (js/physics.js); drawing in `world.js` (`setShip`), mesh in `js/shipmesh.js`.
+    heights: fromSegments(58, [[0, 2, 1], [2, 18, 3], [18, 20, 2]]),
+    ship: { bx: 34, cols: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1.2, 1.2, 1.2, 1.2, 1.2, 0], base: 1.7, waves: [[0.8, 4.2, 0], [0.35, 2.6, 1.3]] },
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 37, x1: 41 },           // on the ship's deck (the pad rides up and down with it)
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; The boat rocks on the waves: time your landing!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; The boat rocks on the waves: time your landing!' },
+    trees: [[3, -3], [12, -4], [16, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
 ];
