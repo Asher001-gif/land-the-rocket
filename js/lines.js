@@ -41,6 +41,14 @@ export const LOSE_LINES = [
   'Next time, try braking before the ground.',
   'Bro, that was the expensive one.',
   'GG (Good Glitch)',
+  "Ctrl+Z doesn't work on rockets. 😭✌️",
+  'Loading second attempt… 99%',
+  'POV: you pressed the wrong button. 🥀',
+  'Yooo, why did that rocket crash in particle form?',
+  "Don't worry, I'm just taking a loan for another rocket.",
+  'The pad was RIGHT THERE.',
+  'Error 404: Landing not found.',
+  "This is why AI can't surpass us!",
 ];
 
 export const WIN_LINES = [
@@ -72,6 +80,10 @@ export const WIN_LINES = [
   'Gravity lost this round.',
   'Main character energy.',
   'Waiting for season 2',
+  "Is it a bird? Is it a plane? No, it's a flex. 🔥",
+  'Landing so good it deserves a replay. 💀🔥',
+  'W landing.',
+  'Scored 100/100 or landed a rocket. Bro, the next day:',
 ];
 
 // Picks a random line, never the same one twice in a row for the same list.
