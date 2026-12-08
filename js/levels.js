@@ -327,7 +327,7 @@ export const LEVELS = [
     storm: { period: 6, warn: 0.8 },
     start: { x0: 5, x1: 8 },
     goal: { x0: 60, x1: 64 },           // on the moving third island (position when it is centred; the pad moves with it)
-    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Lightning every 6 seconds: be on the ground when the clouds flash!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Lightning every 6 seconds: be on the ground when the clouds flash!' },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Lightning: be on the ground when the clouds flash!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Lightning every 6 seconds: be on the ground when the clouds flash!' },
     trees: [[3, -3], [10, -4], [14, -3], [30, -4], [36, -3]],
     bounds: { minX: -40, maxX: 140, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
