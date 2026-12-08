@@ -25,7 +25,22 @@ export const LOSE_LINES = [
   "It's a small mistake. The mistake:",
   'Do we need to replace this level?',
   'Another loss 🥀',
-  "When you don't buy subscription of that app.",
+  "When you don't buy a subscription to that app.",
+  'Gravity: +1, You: 0',
+  'The ground came out of nowhere.',
+  'Houston, we have a problem.',
+  "That wasn't a landing, that was a delivery.",
+  'Skill issue? Maybe. Physics issue? Definitely.',
+  'Rocket insurance expired yesterday.',
+  'The first rocket landing was done in 2015. People before that:',
+  'Accuracy: 0%, Confidence: 100%',
+  'Bro tried.',
+  'Hold on, let me blame the wind.',
+  'Task failed successfully.',
+  'Even the fish felt that.',
+  'Next time, try braking before the ground.',
+  'Bro, that was the expensive one.',
+  'GG (Good Glitch)',
 ];
 
 export const WIN_LINES = [
@@ -46,6 +61,17 @@ export const WIN_LINES = [
   'When you buy a subscription to that app:',
   'Life then:',
   'yOOO!!!',
+  'Smooth like butter.',
+  'Space agencies are calling.',
+  'Pilot license: approved.',
+  "Touchdown! Chef's kiss.",
+  "Easy. (It wasn't.)",
+  'One small step for me…',
+  "That's what I call a soft landing.",
+  'Rocket scientist unlocked.',
+  'Gravity lost this round.',
+  'Main character energy.',
+  'Waiting for season 2',
 ];
 
 // Picks a random line, never the same one twice in a row for the same list.
