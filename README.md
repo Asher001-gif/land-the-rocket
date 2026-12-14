@@ -36,6 +36,7 @@ or enable **GitHub Pages** (Settings → Pages → Deploy from branch → `main`
 - `js/physics.js` – lander physics and landing rules
 - `js/rocket.js`, `js/effects.js` – rocket model + flame, particles/explosions
 - `js/shipmesh.js` – aircraft carrier mesh for level 21 (`assets/Aircraft_carrier.blend` is the source)
+- Levels 23-25 (approved by the author): **23 Slam Dunk** (`level.hoop`: drop through a basketball hoop from above, collision in `Lander.hoopHit`, net/backboard in `world.js`), **24 Kitchen Chaos** (`level.theme = 'kitchen'`: plates, a cake goal, pots whose steam columns push you up, `level.steam` / `Lander.steamAccel`) and **25 Cheap Material** (same kitchen map plus a TEMP meter: thrusting heats the rocket, cooling when the engine is off, red = burnt up, `level.heat` / `Lander.updateHeat`)
 - `js/sky.js` – sky gradient and drifting block clouds
 - `assets/Space_rocket.blend` – source rocket; `assets/rocket.json` is the mesh converted for the web
 - `vendor/fonts/` – Lilita One (buttons/text) and Gochi Hand (photo caption/lines), both SIL OFL, licenses included

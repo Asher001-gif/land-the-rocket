@@ -4,6 +4,7 @@ import { SHIP_MESH } from './shipmesh.js';
 const C = {
   grass: [0x6cc04a, 0x62b643, 0x74c853], dirt: [0x8a5a35, 0x7f522f], sand: [0xe8d89a, 0xe2d08c],
   stone: [0x8e9aaf], pad: [0xff9f1c, 0xffc15a], white: [0xf5f5f5], black: [0x1b1b1f],
+  plate: [0xf6f3ec, 0xeae6dc], plateRim: [0x4f86f7, 0x6a9cff], cakeTop: [0xff8fb8, 0xffffff], cream: [0xffe7b0, 0xf7d48a], choc: [0x6b3a24], pot: [0x3b404d, 0x454b59], potDark: [0x2a2d36], soup: [0xd9552b],
   trunk: [0x7a4e2b], blue: [0x2e6bff, 0x5aa2ff], leaf: [0x2f9e44, 0x37b24d], shallow: [0xe8d89a],
 };
 
@@ -15,6 +16,7 @@ export function buildWorld(level) {
   const add = (x, y, z, col) => blocks.push([x, y, z, col]);
   const { start: s, goal: g } = level;
   const moving = !!level.goalMoves, tw = level.twin;   // `twin` (level 20): a second start pad and a second goal block
+  const kit = level.theme === 'kitchen';
   const night = !!level.night;       // night levels: start pad looks like plain grass; the black & white goal IS drawn (on the third island) but no beacon, so it only shows in the flame glow   // goal pad is a separate, slidable object on these levels
 
   for (let i = 0; i < W; i++) {
@@ -22,6 +24,22 @@ export function buildWorld(level) {
     if (level.tall && level.tall[i]) {   // free-standing stone pillar: full height down to the seabed, only 3 blocks deep and BEHIND the flight plane so it never hides the rocket
       const tk = level.tallK || [-3, -1], onGoal = i >= g.x0 && i < g.x1;   // `tallK` = Z rows the pillar fills; a pillar can carry the goal (level 17)
       for (let k = tk[0]; k <= tk[1]; k++) for (let j = -2; j < h; j++) add(i + 0.5, j + 0.5, k, j === h - 1 ? (onGoal ? ((i + k) % 2 === 0 ? C.white[0] : C.black[0]) : C.pad[0]) : pick(C.stone));
+      continue;
+    }
+    if (kit) {   // kitchen levels: ceramic plates (blue rim) standing on the tablecloth, and a layered cake (pink-and-white top) on the goal plate
+      const cakeCol = level.cake && i >= level.cake.x0 && i < level.cake.x1, ph = cakeCol ? h - level.cake.h : h;
+      for (let k = -K; k <= K; k++) {
+        const onCake = cakeCol && Math.abs(k) <= 2, hh = onCake ? h : ph, edge = Math.abs(k) === K || level.heights[i - 1] === 0 || level.heights[i + 1] === 0 || level.heights[i - 1] === undefined;
+        for (let j = 0; j < hh; j++) {
+          const top = j === hh - 1; let col;
+          if (onCake && j >= ph) col = top ? C.cakeTop[(i + k) % 2 === 0 ? 0 : 1] : (j === ph ? C.cream[(i + k) % 2 === 0 ? 0 : 1] : C.choc[0]);
+          else if (top && !onCake && ((i >= s.x0 && i < s.x1) && Math.abs(k) <= 1)) col = (i + k) % 2 === 0 ? C.pad[0] : C.pad[1];
+          else if (top && edge) col = pick(C.plateRim);
+          else col = pick(C.plate);
+          add(i + 0.5, j + 0.5, k, col);
+        }
+      }
+      if (cakeCol && i === Math.floor((level.cake.x0 + level.cake.x1) / 2)) add(i + 0.5, h + 0.4, -2, 0xe02b3a);   // a cherry on top, at the back so it never gets in the way
       continue;
     }
     for (let k = -K; k <= K; k++) {
@@ -99,6 +117,16 @@ export function buildWorld(level) {
       if (!dx || !dz) add(tx + 0.5 + dx, base + 4.5, tk + dz, pick(C.leaf));
     }
     add(tx + 0.5, base + 5.5, tk, pick(C.leaf));
+  }
+
+  // Kitchen: a pot of boiling water under each steam column, standing behind the flight plane (so it never hides the rocket).
+  for (const S of level.steam || []) {
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -3; dz <= -1; dz++) for (let j = 0; j < 3; j++) {
+      const hole = dx === 0 && dz === -2;
+      if (j === 2 && hole) { add(S.cx + dx, S.base + j + 0.2, dz, C.soup[0]); continue; }   // the boiling water inside
+      add(S.cx + dx, S.base + j + 0.5, dz, hole ? C.potDark[0] : pick(C.pot));
+    }
+    add(S.cx - 2, S.base + 1.5, -2, C.potDark[0]); add(S.cx + 2, S.base + 1.5, -2, C.potDark[0]);   // handles
   }
 
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), blocks.length);
@@ -250,12 +278,58 @@ export function buildWorld(level) {
     boltGroup = new THREE.Group(); boltGroup.visible = false; group.add(boltGroup);
   }
 
-  // Water: a lively low-poly inner sea plus a huge flat ocean to the horizon
-  const waterMat = new THREE.MeshLambertMaterial({ color: 0x2f86dc, flatShading: true, transparent: true, opacity: 0.86 });
+  // Basketball hoop (level.hoop): backboard, pole, orange rim and a diamond-pattern net, all around the flight plane. The backboard and pole are BEHIND the rocket
+  // (so they never hide it); the rim is a flat ring and the net hangs from it, narrowing towards the bottom - the same shape `Lander.hoopHit` uses for collisions.
+  const hoopParts = [];
+  if (level.hoop) {
+    const P = level.hoop, gy = level.heights[Math.floor(P.cx)], std = (c) => { const m = new THREE.MeshLambertMaterial({ color: c }); hoopParts.push(m); return m; };
+    const box = (w, h, d, x, y, z, c) => { const g = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(g, std(c)); m.position.set(x, y, z); m.castShadow = true; hoopParts.push(g); group.add(m); return m; };
+    const bz = -(P.r0 + 0.14) - 0.2;                                   // the backboard touches the back of the rim
+    box(5.4, 3.3, 0.2, P.cx, P.rimY + 1.15, bz, 0xffffff);              // backboard
+    const ry = P.rimY + 0.75;                                            // red target square + frame
+    box(2.4, 0.12, 0.08, P.cx, ry + 0.75, bz + 0.12, 0xff3b2e); box(2.4, 0.12, 0.08, P.cx, ry - 0.45, bz + 0.12, 0xff3b2e);
+    box(0.12, 1.32, 0.08, P.cx - 1.2, ry + 0.15, bz + 0.12, 0xff3b2e); box(0.12, 1.32, 0.08, P.cx + 1.2, ry + 0.15, bz + 0.12, 0xff3b2e);
+    box(0.5, 0.14, 0.5, P.cx, P.rimY, bz + 0.3, 0xcfd3da);               // bracket joining rim and board
+    box(0.5, P.rimY + 0.4 - gy, 0.5, P.cx, gy + (P.rimY + 0.4 - gy) / 2, bz - 0.5, 0x6b7280);   // pole, standing on the island behind the board
+    box(1.6, 0.25, 1.6, P.cx, gy + 0.12, bz - 0.5, 0x4b5160);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(P.r0 + 0.14, 0.14, 8, 40), std(0xff5a1f)); rim.rotation.x = Math.PI / 2; rim.position.set(P.cx, P.rimY, 0); rim.castShadow = true;
+    hoopParts.push(rim.geometry); group.add(rim);
+    const N = 12, ROWS = 4, node = (r, i) => {                           // net node: row r (0 = rim), index i around the ring (odd rows are half a step round)
+      const a = (i + (r % 2) * 0.5) * (Math.PI * 2 / N), u = r / ROWS, rad = P.r0 + 0.02 + (P.r1 - P.r0 - 0.02) * u;
+      return new THREE.Vector3(P.cx + Math.cos(a) * rad, P.rimY - 0.05 - (P.depth - 0.05) * u, Math.sin(a) * rad);
+    };
+    const strand = new THREE.CylinderGeometry(0.035, 0.035, 1, 4), netMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), net = new THREE.InstancedMesh(strand, netMat, N * ROWS * 2);
+    hoopParts.push(strand, netMat);
+    const dm = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(); let n = 0;
+    const link = (a, b) => { const d = b.clone().sub(a), len = d.length(); q.setFromUnitVectors(up, d.normalize()); dm.compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, len, 1)); net.setMatrixAt(n++, dm); };
+    for (let r = 0; r < ROWS; r++) for (let i = 0; i < N; i++) {
+      const a = node(r, i); link(a, node(r + 1, i)); link(a, node(r + 1, r % 2 === 0 ? (i + N - 1) % N : (i + 1) % N));
+    }
+    group.add(net);
+  }
+
+  // Steam puffs (level.steam): little white cubes rising out of each pot, growing then shrinking, always moving; their size breathes with the same pulse as the push.
+  let steamMesh = null; const puffs = [];
+  if (level.steam) {
+    const PUFFS = 18;
+    steamMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), level.steam.length * PUFFS);
+    level.steam.forEach((S, ci) => { for (let p = 0; p < PUFFS; p++) puffs.push({ S, ci, off: p / PUFFS, rx: rnd() * 2 - 1, rz: rnd() * 2 - 1, sp: 0.8 + rnd() * 0.4, spin: rnd() * 3 }); });
+    group.add(steamMesh);
+  }
+  const sd = new THREE.Object3D();
+
+  // Water: a lively low-poly inner sea plus a huge flat ocean to the horizon (kitchen levels: a gingham tablecloth instead, flat and opaque)
+  let waterMat = new THREE.MeshLambertMaterial({ color: 0x2f86dc, flatShading: true, transparent: true, opacity: 0.86 }), clothTex = null;
+  if (kit) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx2 = cv.getContext('2d');
+    cx2.fillStyle = '#ffffff'; cx2.fillRect(0, 0, 64, 64); cx2.fillStyle = 'rgba(214,56,64,0.55)'; cx2.fillRect(0, 0, 64, 32); cx2.fillRect(0, 0, 32, 64);   // gingham check
+    clothTex = new THREE.CanvasTexture(cv); clothTex.wrapS = clothTex.wrapT = THREE.RepeatWrapping; clothTex.repeat.set(40, 40); if (THREE.SRGBColorSpace) clothTex.colorSpace = THREE.SRGBColorSpace;
+    waterMat = new THREE.MeshLambertMaterial({ map: clothTex });
+  }
   const inner = new THREE.PlaneGeometry(240, 240, 80, 80); inner.rotateX(-Math.PI / 2);
   const sea = new THREE.Mesh(inner, waterMat); sea.position.set(W / 2, 0, 0); sea.receiveShadow = true;
   const base = inner.attributes.position.array.slice();
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2f86dc }));
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: kit ? 0xe9a9a3 : 0x2f86dc }));
   ocean.position.set(W / 2, -0.15, 0);
   group.add(sea, ocean);
 
@@ -263,6 +337,16 @@ export function buildWorld(level) {
     group,
     setGate(lift, pressed) { if (gateGroup) { gateGroup.position.y = lift; padMat.color.set(pressed ? 0x3ad05a : 0xe03a3a); } },
     setShip(y) { if (shipGroup) shipGroup.position.y = y; },          // boat level: lift the ship to the current wave height
+    setSteam(t, kt) {      // kitchen levels: animate the steam puffs (t = wall clock, kt = the lander's steam clock for the pulse)
+      if (!steamMesh) return;
+      puffs.forEach((p, n) => {
+        const S = p.S, u = (t * 0.3 * p.sp + p.off) % 1, y0 = S.base + 3, y1 = Math.min(S.top, 24), pulse = 0.55 + 0.45 * ((0.78 + 0.22 * Math.sin(kt * 1.7 + S.phase)) - 0.56) / 0.44;
+        const sz = (0.5 + 1.7 * Math.sin(Math.PI * Math.min(1, u * 1.04))) * (0.65 + 0.35 * pulse);
+        sd.position.set(S.cx + p.rx * S.w * 0.28 * (0.3 + u) + Math.sin(u * 7 + p.spin) * 0.25, y0 + u * (y1 - y0), Math.min(0.3, -1.9 + u * 2.2 + p.rz * 0.3));
+        sd.rotation.set(u * 2 + p.spin, u * 3, 0); sd.scale.setScalar(Math.max(0.01, sz)); sd.updateMatrix(); steamMesh.setMatrixAt(n, sd.matrix);
+      });
+      steamMesh.instanceMatrix.needsUpdate = true;
+    },
     setMover(off) { if (moverGroup) moverGroup.position.x = level.mover.bx + off; },   // moving-island levels
     setFlash(v) { flashV = v; if (cloudMat) cloudMat.emissive.setRGB(v * 0.75, v * 0.8, v * 0.95); },   // storm levels: clouds glow during a flash
     strike(x) {          // storm levels: a jagged white bolt from the clouds down to the sea, close to x, just behind the flight plane
@@ -292,9 +376,9 @@ export function buildWorld(level) {
       }
       if (arrowMat) arrowMat.color.setHSL(0.13, 1, 0.5 + 0.12 * Math.sin(t * 5));   // gentle pulse
       const p = inner.attributes.position.array;
-      for (let i = 0; i < p.length; i += 3) p[i + 1] = Math.sin(base[i] * 0.45 + t * 1.4) * 0.07 + Math.cos(base[i + 2] * 0.5 + t * 1.1) * 0.07;
+      for (let i = 0; i < p.length; i += 3) p[i + 1] = kit ? 0 : Math.sin(base[i] * 0.45 + t * 1.4) * 0.07 + Math.cos(base[i + 2] * 0.5 + t * 1.1) * 0.07;
       inner.attributes.position.needsUpdate = true;
     },
-    dispose() { if (shipGeo) { shipGeo.dispose(); shipMat.dispose(); padGeo.dispose(); padMat2.dispose(); } if (cloudMat) { cloudMat.dispose(); cloudGeo.dispose(); boltMat.dispose(); } if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
+    dispose() { hoopParts.forEach((o) => o.dispose()); if (steamMesh) { steamMesh.geometry.dispose(); steamMesh.material.dispose(); } if (clothTex) clothTex.dispose(); if (shipGeo) { shipGeo.dispose(); shipMat.dispose(); padGeo.dispose(); padMat2.dispose(); } if (cloudMat) { cloudMat.dispose(); cloudGeo.dispose(); boltMat.dispose(); } if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
   };
 }

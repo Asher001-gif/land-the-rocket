@@ -104,6 +104,14 @@ h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
 #powerTrack { width: min(46vw, 360px); height: 18px; border: 3px solid #fff; border-radius: 12px; background: rgba(0,0,0,.35); overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 #powerBar { height: 100%; width: 100%; background: linear-gradient(90deg, #3ddc57 0%, #3ddc57 20%, #ffe23b 45%, #ff9d1c 72%, #ff3b2e 100%); clip-path: inset(0 100% 0 0); }
 
+/* Temperature meter (heat level): green -> yellow -> orange -> red as the rocket heats up; flashes when it is about to burn */
+#temp { font-family: 'Lilita One', system-ui, sans-serif; position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 800; letter-spacing: 1px; text-shadow: 0 2px 5px rgba(0,0,0,.55); pointer-events: none; }
+#temp.hidden { display: none; }
+#temp.hot span { color: #ff6a4d; }
+#tempTrack { width: min(46vw, 360px); height: 18px; border: 3px solid #fff; border-radius: 12px; background: rgba(0,0,0,.35); overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+#temp.hot #tempTrack { animation: fuelflash .3s steps(2) infinite; }
+#tempBar { height: 100%; width: 100%; background: linear-gradient(90deg, #3ddc57 0%, #3ddc57 20%, #ffe23b 45%, #ff9d1c 72%, #ff3b2e 100%); clip-path: inset(0 100% 0 0); }
+
 /* Pause button (☰ three lines, top right) and the Back button shown on the pause menu */
 .iconbtn { position: fixed; top: 12px; right: 12px; z-index: 30; width: 46px; height: 46px; border: 3px solid #fff; border-radius: 14px; background: rgba(0,0,0,.35); cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0; box-shadow: 0 2px 8px rgba(0,0,0,.3); -webkit-tap-highlight-color: transparent; }

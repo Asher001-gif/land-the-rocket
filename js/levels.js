@@ -6,6 +6,29 @@ function fromSegments(width, segments) {
   return h;
 }
 
+
+// Kitchen map shared by levels 24 and 25: three ceramic plates standing on a gingham tablecloth (the "water"), a cake on the last plate (the goal),
+// and pots of boiling water whose steam columns push the rocket UP (level.steam). The cake is 2 blocks taller than its plate (`cake.h`).
+const KITCHEN = {
+  width: 76,
+  halfDepth: 4,
+  theme: 'kitchen',
+  heights: fromSegments(76, [[0, 1, 1], [1, 17, 2], [17, 18, 1], [28, 29, 1], [29, 43, 2], [43, 44, 1], [54, 55, 1], [55, 73, 2], [73, 74, 1], [62, 66, 4]]),
+  cake: { x0: 62, x1: 66, h: 2 },
+  start: { x0: 5, x1: 8 },
+  goal: { x0: 62, x1: 66 },             // the top of the cake
+  // Steam columns: `cx`/`w` = centre and width, `base` = floor under the pot, `top` = where the steam gives out, `lift` = upward push in blocks/s^2
+  // (gravity is 9, so inside a column you float up), `phase` = where the gentle pulse starts. Physics: `Lander.steamAccel`; puffs drawn in world.js.
+  steam: [
+    { cx: 23, w: 3.2, base: 0, top: 30, lift: 15, phase: 0 },
+    { cx: 49, w: 3.2, base: 0, top: 30, lift: 15, phase: 2.1 },
+    { cx: 70, w: 3.0, base: 2, top: 30, lift: 15, phase: 4.0 },
+  ],
+  trees: [],
+  bounds: { minX: -40, maxX: 110, maxY: 26 },   // the kitchen ceiling: the steam can push you up into it
+  camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+};
+
 export const LEVELS = [
   {
     id: 1,
@@ -411,5 +434,41 @@ export const LEVELS = [
     trees: [[3, -3], [12, -4], [37, -4], [70, -3], [87, -4], [100, -3]],
     bounds: { minX: -40, maxX: 150, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
+    id: 23,
+    name: 'Slam Dunk',
+    tagline: 'Basket-rocket!',
+    width: 78,
+    halfDepth: 4,
+    // Three islands in a row, goal on the THIRD, with a basketball hoop (`hoop`) above it. Like level 4's wall hole, but a ring: the rocket must come in
+    // from ABOVE, drop through the rim and the net, and land on the black & white pad under it. The rim is `r0` wide at the top (clear radius) and the
+    // net narrows to `r1` at the bottom, `depth` blocks lower; touching the rim or the net (`thick` = how thick they are) crashes the rocket, so you can't
+    // slip in from the side. The rim sits `rimY` above the sea; backboard, pole and net are drawn in `world.js`, the collision is `Lander.hoopHit`.
+    heights: fromSegments(78, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [30, 32, 2], [32, 44, 3], [44, 46, 2], [56, 58, 2], [58, 74, 3], [74, 76, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 64, x1: 68 },           // third island, right under the hoop
+    hoop: { cx: 66, rimY: 8.6, r0: 1.9, r1: 1.45, depth: 3.6, thick: 0.4 },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Drop through the hoop from above and land on the pad!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Drop through the hoop from above and land on the pad!' },
+    trees: [[3, -3], [12, -4], [16, -3], [35, -4], [40, -3], [60, -4], [72, -3]],
+    bounds: { minX: -40, maxX: 110, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
+    id: 24,
+    name: 'Kitchen Chaos',
+    tagline: "Don't burn dinner.",
+    ...KITCHEN,
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Steam blows you up: steer through it, mind the ceiling, land on the cake!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Steam blows you up: steer through it, land on the cake!' },
+  },
+  {
+    id: 25,
+    name: 'Cheap Material',
+    tagline: 'Cheap material effect:',
+    ...KITCHEN,
+    // Same kitchen map and steam, plus a TEMPERATURE meter on top (green -> yellow -> orange -> red). Thrusting heats the rocket at `heat.up`/s; whenever the
+    // engine is off (flying or standing) it cools slowly at `heat.down`/s. Reach 1 (red) and the cheap rocket burns up. Physics: `Lander.updateHeat`.
+    heat: { up: 0.25, down: 0.1 },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Thrusting heats the rocket: let it cool or it burns!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Thrusting heats the rocket: let it cool or it burns!' },
   },
 ];

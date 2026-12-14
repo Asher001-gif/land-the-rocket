@@ -16,6 +16,10 @@ export function windStrength(level, y) { const W = level.wind; return W ? W.a0 +
 export function windAccel(level, y) { const W = level.wind; return W ? W.dir * windStrength(level, y) : 0; }
 export function thrustFactor(level, y) { const W = level.wind; return W ? 1 - (1 - W.thrustMin) * wk(W, y) : 1; }
 
+// Kitchen levels (level.steam = [{ cx, w, base, top, lift, phase }]): columns of steam that push the rocket UP. The push is full strength low down and fades out over the
+// last 6 blocks below `top`, fades at the column's sides, and pulses gently (shared with the puffs drawn in world.js).
+export const steamPulse = (S, t) => 0.78 + 0.22 * Math.sin(t * 1.7 + S.phase);
+const HOOP_PTS = [...FOOT, ...BODY, [0, 0.3], [-0.3, 0.2], [0.3, 0.2], [0, -1.2]];   // points of the rocket that must not touch the hoop's rim or net
 const norm = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
 export class Lander {
@@ -57,6 +61,7 @@ export class Lander {
     this.goal = { ...L.goal };                                  // can move on levels with `goalMoves`
     this.goalMoves = (L.goalMoves || []).map((g) => ({ ...g }));
     this.shiftTimer = 0; this.shiftTo = null; this.shifted = null;
+    this.heat = 0; this.kt = 0;                                  // heat levels: temperature 0..1 (1 = burnt up); kitchen levels: steam clock
     this.fuel = L.fuel ? L.fuel.max : 0;                        // fuel levels: remaining fuel (0..max)
     this.refueling = false;
     this.padDrain = this.rollPads();                            // gamble level: which fuel pads drain instead of refill (re-rolled every restart)
@@ -100,6 +105,8 @@ export class Lander {
       if (this.fuel <= 0) { this.fuel = 0; inp = { ...inp, up: false }; }   // out of fuel: the engine is dead
       else if (inp.up && !this.grounded0()) this.fuel = Math.max(0, this.fuel - F.burn * dt);
     }
+    if (this.level.steam && this.state !== 'crashed') this.kt += dt;
+    if (this.level.heat && this.state !== 'crashed' && this.state !== 'won') this.updateHeat(dt, inp);
     if (this.level.storm && this.state !== 'crashed' && this.state !== 'won') this.updateStorm(dt);
     if (this.state === 'crashed') return;
     if (this.level.mover) this.updateMover(dt);
@@ -110,7 +117,7 @@ export class Lander {
     if (this.level.sling) { if (this.state === 'ready') return this.updateSling(dt, inp); inp = { ...inp, up: false }; }   // sling levels: one shot, no engine in flight
     this.thrusting = !!inp.up;
     if (this.grounded()) {
-      if (inp.up) { this.state = 'flying'; this.vy = 0.5 + this.VY(this.x); this.vx = this.V(this.x); }   // taking off from the moving island keeps its sideways speed
+      if (inp.up || this.steamAccel(this.x, this.y) > GRAVITY) { this.state = 'flying'; this.vy = 0.5 + this.VY(this.x); this.vx = this.V(this.x); }   // (steam strong enough to float the rocket lifts it off too)   // taking off from the moving island keeps its sideways speed
       else { this.a += (0 - norm(this.a)) * Math.min(1, dt * 10); this.w = 0; return; }
     }
     this.time += dt;
@@ -120,6 +127,33 @@ export class Lander {
 
     this.checkBounds();
     this.checkNearGoal();
+  }
+
+  // Heat levels (level.heat = { up, down }): thrusting heats the rocket, any time the engine is off it cools slowly. Full heat = the rocket burns up.
+  updateHeat(dt, inp) {
+    const H = this.level.heat, burning = !!inp.up && (this.state === 'ready' || this.state === 'landed' || this.state === 'flying');
+    this.heat = Math.max(0, Math.min(1, this.heat + (burning ? H.up : -H.down) * dt));
+    if (this.heat >= 1) this.doCrash('The cheap rocket overheated and burned up! Let the engine cool down.');
+  }
+
+  // Kitchen levels: total upward push (blocks/s^2) of the steam columns at this point.
+  steamAccel(x, y) {
+    const L = this.level.steam; if (!L) return 0;
+    let a = 0;
+    for (const S of L) {
+      const e = Math.max(0, Math.min(1, (S.w / 2 - Math.abs(x - S.cx)) / 0.7)); if (!e || y < S.base) continue;
+      a += S.lift * e * Math.max(0, Math.min(1, (S.top - y) / 6)) * steamPulse(S, this.kt);
+    }
+    return a;
+  }
+
+  // Basketball level (level.hoop = { cx, rimY, r0, r1, depth, thick }): the rim and the net form a solid ring-shaped wall around the hole: clear radius r0 at the rim,
+  // narrowing to r1 `depth` blocks lower. Only the way in from above (between the walls) is open.
+  hoopHit(x, y) {
+    const P = this.level.hoop; if (!P) return false;
+    const lo = P.rimY - P.depth; if (y < lo || y > P.rimY + 0.25) return false;
+    const r = P.r1 + (P.r0 - P.r1) * (Math.min(y, P.rimY) - lo) / P.depth, d = Math.abs(x - P.cx);
+    return d >= r && d < r + P.thick;
   }
 
   // Storm levels (level.storm = { period, warn }): every `period` seconds lightning strikes (main.js flashes the sky and plays thunder when
@@ -184,7 +218,7 @@ export class Lander {
 
     const t = inp.up ? THRUST * thrustFactor(this.level, this.y) : 0;
     this.vx += Math.sin(this.a) * t * h + windAccel(this.level, this.y) * h;
-    this.vy += (Math.cos(this.a) * t - GRAVITY) * h;
+    this.vy += (Math.cos(this.a) * t - GRAVITY + this.steamAccel(this.x, this.y)) * h;
     const damp = 1 - 0.08 * h; this.vx *= damp; this.vy *= damp;
     const sp = Math.hypot(this.vx, this.vy); if (sp > 22) { this.vx *= 22 / sp; this.vy *= 22 / sp; }
     this.x += this.vx * h; this.y += this.vy * h;
@@ -212,6 +246,9 @@ export class Lander {
       { const c = this.C(bx); if (c && by > c) return this.doCrash(this.ceilReason()); }
       if (h === 0) { if (by < 0) return this.doCrash('Splashdown! The rocket fell into the water.', true); continue; }
       if (by < h) return this.doCrash('The rocket body hit the ground. Land on the engine fins!');
+    }
+    if (this.level.hoop) for (const [hx, hy] of this.pts(HOOP_PTS, this.x, this.y, this.a)) {
+      if (this.hoopHit(hx, hy)) return this.doCrash(hy > this.level.hoop.rimY - 0.5 ? 'Clank! The rocket hit the rim of the hoop.' : 'Tangled in the net! Come in from above and drop straight through the hoop.');
     }
     if (touch) this.touchdown();
   }
@@ -332,6 +369,10 @@ export class Lander {
 
   doCrash(reason, water = false) {
     if (this.level.fuel && this.fuel <= 0 && water) reason = 'Out of fuel! The rocket dropped into the water. Refill on a blue pad.';
+    if (this.level.theme === 'kitchen') {
+      if (water) reason = 'Splat! The rocket fell off the plate.';
+      else if (/Flew too high/.test(reason)) reason = 'Bonk! The steam pushed the rocket into the kitchen ceiling.';
+    }
     const Wl = this.level.wall;
     if (Wl && !water && /side of a block|body hit the ground/.test(reason) && this.x > Wl.x0 - 2 && this.x < Wl.x1 + 2) reason = 'Crashed into the wall! Turn the rocket sideways to fit through the hole.';
     this.state = 'crashed';

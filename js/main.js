@@ -355,6 +355,10 @@ function frame(now) {
   { const showPow = !!level.sling && mode !== 'menu' && mode !== 'levels', pw = $('power');
     pw.classList.toggle('hidden', !showPow);
     if (showPow) $('powerBar').style.clipPath = `inset(0 ${(100 - Math.max(0, Math.min(1, lander.charge)) * 100).toFixed(1)}% 0 0)`; }
+  { const showHeat = !!level.heat && mode !== 'menu' && mode !== 'levels', tm = $('temp');       // heat level: temperature meter (green -> yellow -> orange -> red)
+    tm.classList.toggle('hidden', !showHeat);
+    if (showHeat) { const hp = Math.max(0, Math.min(1, lander.heat)); $('tempBar').style.clipPath = `inset(0 ${(100 - hp * 100).toFixed(1)}% 0 0)`; tm.classList.toggle('hot', hp > 0.8); } }
+  if (world.setSteam) world.setSteam(clock, lander.kt);        // kitchen levels: steam puffs
   if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
   if (blindOn && lander.x >= level.blind.revealX) blindOn = false;     // level 15: the rocket arrived, the camera follows it again
   if (level.storm && mode !== 'menu' && mode !== 'levels') {
