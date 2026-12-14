@@ -69,6 +69,12 @@ export class Lander {
     this.mt = 0; this.off = 0; this.moverV = 0;                 // moving-island levels: clock, current offset, current speed
     this.stormT = 0; this.strikes = 0;                          // storm levels: seconds since the last strike, number of strikes so far
     this.lift = 0; this.padOn = false;                          // switch-gate levels: how far the gate is raised / is the pad pressed
+    this.balls = []; this.ev = []; this.shots = []; this.cT = 0;  // pirate levels: cannonballs in the air, events for main.js (fire / impact), scheduled shots, clock
+    this.aim = L.pirate ? L.pirate.cannons.map(() => 0.3) : [];  // current barrel elevation (rad) of each cannon (drawn in world.js)
+    this.nextAt = L.volleys ? L.volleys.first : 0; this.lastPat = -1; this.lastSig = -99;   // level 26: when the next volley starts, last pattern id / signature (so it never repeats)
+    this.sx = L.pirate ? L.pirate.bx + (L.raid ? L.raid.slide : 0) : 0;   // x of the pirate ship's bow (level 27: it sails in from the right)
+    this.raidOn = false; this.raidT = 0; this.fired = false; this.rammed = false;   // level 27: ship triggered / seconds since / cannons have fired / you rammed it
+    this.simon = L.simon ? this.simonInit() : null;             // level 28: the Simon Says screen state
     this.x = (L.start.x0 + L.start.x1) / 2;
     this.y = L.sling ? this.H(this.x) + L.sling.h : (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;   // sling levels: rocket sits in a ring above the ground
     this.charge = 0; this.charging = false; this.armed = false;   // sling levels: launch power 0..1
@@ -108,6 +114,8 @@ export class Lander {
     if (this.level.steam && this.state !== 'crashed') this.kt += dt;
     if (this.level.heat && this.state !== 'crashed' && this.state !== 'won') this.updateHeat(dt, inp);
     if (this.level.storm && this.state !== 'crashed' && this.state !== 'won') this.updateStorm(dt);
+    if (this.level.pirate) this.updatePirate(dt);
+    if (this.level.simon && this.state !== 'crashed' && this.state !== 'won') this.updateSimon(dt);
     if (this.state === 'crashed') return;
     if (this.level.mover) this.updateMover(dt);
     if (this.level.ship) this.updateShip(dt);
@@ -127,6 +135,7 @@ export class Lander {
 
     this.checkBounds();
     this.checkNearGoal();
+    this.checkShip();
   }
 
   // Heat levels (level.heat = { up, down }): thrusting heats the rocket, any time the engine is off it cools slowly. Full heat = the rocket burns up.
@@ -198,6 +207,146 @@ export class Lander {
       this.charging = false; this.state = 'flying'; return;
     }
     this.a += S.spin * dt;                                // still spinning, waiting for the player
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------------------------------------
+  // Pirate levels (level.pirate = { bx, y, gravity, cannons: [{ x }] }): a pirate ship lies in the water with cannons along its deck. `sx` = its bow x, `aim[i]` = barrel elevation.
+  // Level 26 (level.volleys): random volleys of cannonballs. Level 27 (level.raid): the ship sails in, then fires three balls at the base. Balls live in `this.balls`.
+  // main.js reads `this.ev` ({ t: 'fire' | 'impact' | 'alarm' }) for sound and effects.
+  muzzleAt(c, e) { const P = this.level.pirate; return [this.sx + P.cannons[c].x - Math.cos(e) * 1.5, P.y + 0.5 + Math.sin(e) * 1.5]; }   // barrel tip (the barrel is 1.5 long, pivoting at the cannon)
+
+  updatePirate(dt) {
+    const L = this.level, P = L.pirate, alive = this.state !== 'crashed' && this.state !== 'won';
+    this.cT += dt;
+    if (L.volleys && alive) this.runVolleys();
+    if (L.raid && alive) this.runRaid(dt);
+    for (const b of this.balls) {
+      b.vy -= P.gravity * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.age += dt;
+      if (alive && L.raid && !b.dead && b.x > L.raid.base.x0 && b.x < L.raid.base.x1 && b.y < L.raid.base.top) { this.baseHit(b); continue; }
+      if (alive && !b.dead) {                                   // a ball touching the rocket (in the air or standing on an island) destroys it
+        const [p1, p2] = spine(this);
+        if (ptSegDist(b.x, b.y, p1, p2) < 1.0) { b.dead = true; this.ev.push({ t: 'impact', x: b.x, y: b.y, water: false }); this.doCrash('Hit by a cannonball! Dodge the volleys.'); continue; }
+      }
+      if (b.dead) continue;
+      const h = this.H(b.x);
+      if (b.y < h) { b.dead = true; this.ev.push({ t: 'impact', x: b.x, y: h, water: false }); }
+      else if (b.y < -0.2) { b.dead = true; this.ev.push({ t: 'impact', x: b.x, y: 0, water: true }); }
+      else if ((L.volleys && b.x < L.volleys.safeX) || b.age > 14) b.dead = true;   // level 26: the start island is out of range, balls just drop into the sea before it
+    }
+    if (this.balls.some((b) => b.dead)) this.balls = this.balls.filter((b) => !b.dead);
+  }
+
+  // Level 26: wait `gap` seconds, pick a NEW pattern (never the same as the last), swing the barrels round (telegraph), and `aim` seconds later fire the shots.
+  runVolleys() {
+    const V = this.level.volleys, P = this.level.pirate;
+    if (!this.shots.length) {
+      if (this.cT < this.nextAt) return;
+      const v = makeVolley(this.lastPat, this.lastSig, P.cannons.length, P.gravity);
+      this.lastPat = v.pat; this.lastSig = v.sig; this.shots = v.shots;
+      const seen = {};
+      for (const s of this.shots) { s.at = this.cT + V.aim + s.d; if (!seen[s.c]) { seen[s.c] = 1; this.aim[s.c] = s.e; const [mx, my] = this.muzzleAt(s.c, s.e); this.ev.push({ t: 'aim', x: mx, y: my }); } }
+      return;
+    }
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i]; if (this.cT < s.at) continue;
+      this.shots.splice(i, 1); this.aim[s.c] = s.e;
+      const [mx, my] = this.muzzleAt(s.c, s.e);
+      this.balls.push({ x: mx, y: my, vx: -Math.cos(s.e) * s.v, vy: Math.sin(s.e) * s.v, age: 0, dead: false });
+      this.ev.push({ t: 'fire', x: mx, y: my, e: s.e });
+    }
+    if (!this.shots.length) this.nextAt = this.cT + V.gap[0] + Math.random() * (V.gap[1] - V.gap[0]);
+  }
+
+  // Level 27: where must cannon c point (and how fast must the ball go) to hit (tx, ty) after `raid.flight` seconds? The muzzle depends on the elevation, so iterate.
+  raidSolve(c, tx, ty) {
+    const R = this.level.raid, P = this.level.pirate, T = R.flight; let e = 0.6, mx = 0, my = 0, vx = 0, vy = 0;
+    for (let k = 0; k < 4; k++) {
+      [mx, my] = this.muzzleAt(c, e);
+      vx = (tx - mx) / T; vy = (ty - my + 0.5 * P.gravity * T * T) / T; e = Math.atan2(vy, -vx);
+    }
+    return { e, mx, my, vx, vy };
+  }
+
+  runRaid(dt) {
+    const R = this.level.raid, P = this.level.pirate;
+    if (!this.raidOn) {
+      if (this.x < R.triggerX) return;
+      this.raidOn = true; this.raidT = 0; this.ev.push({ t: 'alarm' });
+    }
+    this.raidT += dt;
+    const u = Math.min(1, this.raidT / R.arrive);
+    this.sx = P.bx + R.slide * (1 - u) * (1 - u);               // sails in from the right and slows down as it arrives
+    if (!this.fired) {
+      for (let i = 0; i < P.cannons.length; i++) this.aim[i] = this.raidSolve(i, R.target.x, R.target.y).e;   // the barrels follow the base as the ship moves
+      if (this.raidT >= R.fuse && u >= 1) { this.fired = true; this.shots = R.shots.map((c, i) => ({ c, at: this.raidT + i * R.gapT, k: i })); }
+    }
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i]; if (this.raidT < s.at) continue;
+      this.shots.splice(i, 1);
+      const sol = this.raidSolve(s.c, R.target.x + (s.k - 1) * 1.3, R.target.y);
+      this.aim[s.c] = sol.e;
+      this.balls.push({ x: sol.mx, y: sol.my, vx: sol.vx, vy: sol.vy, age: 0, dead: false });
+      this.ev.push({ t: 'fire', x: sol.mx, y: sol.my, e: sol.e });
+    }
+  }
+
+  baseHit(b) {
+    const B = this.level.raid.base; b.dead = true;
+    this.ev.push({ t: 'impact', x: b.x, y: b.y, water: false });
+    this.doCrash('The pirates blew up the base! Sink their ship before it fires.');
+    this.crash = { ...this.crash, x: (B.x0 + B.x1) / 2, y: B.top, water: false, base: true };   // the explosion (and the photo) is at the base, not where the rocket was
+  }
+
+  // Touching the pirate ship. The hull is the carrier mesh: a flat deck for its first 9 blocks, the 1.4-high superstructure after that.
+  checkShip() {
+    const L = this.level, P = L.pirate;
+    if (!P || this.state !== 'flying' || (L.raid && !this.raidOn)) return;
+    for (const [px, py] of [...this.pts(FOOT, this.x, this.y, this.a), ...this.pts(BODY, this.x, this.y, this.a)]) {
+      const j = Math.floor(px - this.sx); if (j < 0 || j >= 15) continue;
+      if (py < P.y + (j >= 9 && j < 14 ? 1.4 : 0.05) && py > -2) return this.hitShip();
+    }
+  }
+  hitShip() {
+    if (this.level.raid && !this.fired) {                        // level 27: crashing into the ship before it has fired is the WIN
+      this.rammed = true; this.state = 'crashed';
+      this.crash = { reason: 'You sank the pirate ship!', water: false, x: this.x, y: this.y, vx: this.vx, vy: this.vy };
+    } else this.doCrash(this.level.raid ? 'Too late! The cannons had already fired.' : 'Rammed the pirate ship! Fly over it... or rather, stay away from it.');
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------------------------------------
+  // Simon Says (level.simon = { platforms: [{ id, x0, x1 }], screen: { cx, ... }, near, rounds }). `simon.phase`: idle (screen black) -> intro -> show (colours one by one) ->
+  // input (your turn: land on the platforms in order) -> ok (thumbs up) -> pause -> show (the pattern, one colour longer) ... -> done (win) / fail (wrong platform).
+  // `simon.v` goes up whenever what the screen shows changes (world.setScreen redraws only then).
+  simonInit() {
+    const S = this.level.simon; let seq;
+    do { seq = []; for (let i = 0; i < S.rounds; i++) seq.push(S.platforms[Math.floor(Math.random() * S.platforms.length)].id); } while (new Set(seq).size < 2);   // never one colour three times
+    return { seq, phase: 'idle', round: 1, t: 0, inIdx: 0, lit: null, v: 0, key: '' };
+  }
+  updateSimon(dt) {
+    const S = this.level.simon, sm = this.simon, STEP = 1.45, LIT = 1.0;
+    if (sm.phase === 'idle') { if (this.x >= S.screen.cx - S.near) { sm.phase = 'intro'; sm.t = 0; } }
+    else if (sm.phase === 'intro') { sm.t += dt; if (sm.t >= 1.6) { sm.phase = 'show'; sm.t = 0; } }
+    else if (sm.phase === 'show') {
+      sm.t += dt; const idx = Math.floor(sm.t / STEP);
+      if (idx >= sm.round) { sm.phase = 'input'; sm.inIdx = 0; sm.lit = null; }
+      else sm.lit = (sm.t - idx * STEP) < LIT ? sm.seq[idx] : null;
+    }
+    else if (sm.phase === 'ok') { sm.t += dt; if (sm.t >= 1.7) { sm.round++; sm.phase = 'pause'; sm.t = 0; } }
+    else if (sm.phase === 'pause') { sm.t += dt; if (sm.t >= 0.7) { sm.phase = 'show'; sm.t = 0; } }
+    const key = sm.phase + '|' + sm.lit + '|' + sm.round + '|' + sm.inIdx;
+    if (key !== sm.key) { sm.key = key; sm.v++; }
+  }
+  // Called after every touchdown: during YOUR TURN a landing on a platform must be the next colour in the pattern.
+  checkSimon() {
+    const S = this.level.simon, sm = this.simon; if (!sm || sm.phase !== 'input') return;
+    const p = S.platforms.find((q) => this.x - 0.66 >= q.x0 - 0.05 && this.x + 0.66 <= q.x1 + 0.05);
+    if (!p) return;                                              // standing on plain ground: nothing happens
+    if (p.id !== sm.seq[sm.inIdx]) { sm.phase = 'fail'; sm.v++; this.doCrash("Simon didn't say that! Wrong platform."); return; }
+    sm.inIdx++; sm.v++;
+    if (sm.inIdx >= sm.round) {
+      sm.t = 0;
+      if (sm.round >= S.rounds) { sm.phase = 'done'; this.state = 'won'; } else sm.phase = 'ok';
+    }
   }
 
   // Invisible walls around the level (set per level in levels.js `bounds`).
@@ -342,6 +491,7 @@ export class Lander {
     this.y = hl + FOOT_Y; this.vx = 0; this.vy = 0; this.w = 0;
     this.state = 'landed';
     this.checkGoal(hl);
+    this.checkSimon();
   }
 
   // Pivot on one fin and fall over; if the nose/body touches the ground the rocket is destroyed.
@@ -378,6 +528,38 @@ export class Lander {
     this.state = 'crashed';
     this.crash = { reason, water, x: this.x, y: Math.max(this.y, water ? 0 : this.y), vx: this.vx, vy: this.vy };
   }
+}
+
+// Distance from point (px, py) to the segment a-b (used for cannonball vs rocket: the rocket is a thin capsule along its axis, see `spine`).
+function ptSegDist(px, py, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l)) : 0;
+  return Math.hypot(px - (a[0] + dx * t), py - (a[1] + dy * t));
+}
+
+// Level 26: build one volley. A shot = { c: cannon, d: delay (s), e: barrel elevation (rad), v: muzzle speed }. We choose WHERE the ball should come down (`D` blocks from the muzzle)
+// and the elevation, then work out the speed (v^2 sin(2e) / g = D). Seven different patterns; the next one is never the same as the last, and a volley whose overall "signature"
+// is too close to the previous one is rerolled, so no two volleys in a row ever look alike.
+const rr = (a, b) => a + Math.random() * (b - a);
+function makeVolley(lastPat, lastSig, n, G) {
+  const mk = (c, d, D, e) => ({ c: c % n, d, e, v: Math.max(12, Math.min(30, Math.sqrt(D * G / Math.sin(2 * e)))), D });
+  const PAT = [
+    () => { const D = rr(26, 56), base = rr(0.2, 0.32), st = rr(0.16, 0.24); return [0, 1, 2, 3].map((i) => mk(i, 0, D + rr(-2, 2), base + i * st)); },                          // fan: four arcs to the same spot, low to high
+    () => { const D0 = rr(14, 24), st = rr(8, 13), e = rr(0.35, 0.6); return [0, 1, 2, 3].map((i) => mk(i, i * 0.32, D0 + i * st, e)); },                                         // ripple, impacts sweeping away from the ship
+    () => { const D0 = rr(46, 58), st = rr(8, 13), e = rr(0.35, 0.6); return [0, 1, 2, 3].map((i) => mk(i, i * 0.32, D0 - i * st, e)); },                                        // ripple, impacts sweeping towards the ship
+    () => [0, 1, 2].map((i) => mk(i + 1, i * 0.22, rr(12, 56), rr(0.95, 1.2))),                                                                                                   // high lobs
+    () => [0, 1, 2].map((i) => mk(i, i * 0.4, rr(24, 34), rr(0.12, 0.2))),                                                                                                        // low flat skimmers over the islands
+    () => { const D1 = rr(14, 30), D2 = D1 + rr(14, 26); return [mk(0, 0, D1, rr(0.3, 0.5)), mk(2, 0, D1 + rr(3, 6), rr(0.6, 0.8)), mk(1, 0.9, D2, rr(0.3, 0.5)), mk(3, 0.9, D2 + rr(3, 6), rr(0.6, 0.8))]; },   // double tap
+    () => Array.from({ length: 5 }, (_, i) => mk(Math.floor(rr(0, n)), rr(0, 1.4), rr(12, 58), rr(0.18, 1.05))),                                                                  // chaos
+  ];
+  let pat, shots, sig;
+  for (let tries = 0; tries < 30; tries++) {
+    pat = Math.floor(Math.random() * PAT.length); if (pat === lastPat) continue;
+    shots = PAT[pat](); sig = shots.reduce((a, s) => a + s.D + 20 * s.e, 0) / shots.length;
+    if (Math.abs(sig - lastSig) >= 5) break;
+  }
+  shots.sort((a, b) => a.d - b.d);
+  return { pat, sig, shots };
 }
 
 // Level 16 (mirror ghost): do two rockets touch? Each rocket is a thin capsule along its axis (tail to nose); they touch when the two axes

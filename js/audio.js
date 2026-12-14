@@ -126,6 +126,37 @@ export class Sfx {
     layer('lowpass', 420, 45, 0.85, 0.45, 2.6, 0.55);        // the roll that follows
   }
 
+  // Cannon shot (pirate levels), synthesized: a deep thump (a sine dropping in pitch) plus a short burst of low-passed noise.
+  boom() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    if (!this.noise) {
+      const n = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 4), ctx.sampleRate), d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = n;
+    }
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.28);
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.9, t + 0.01); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    o.connect(og); og.connect(ctx.destination); o.start(t); o.stop(t + 0.4);
+    const src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = this.noise; flt.type = 'lowpass'; flt.frequency.setValueAtTime(1600, t); flt.frequency.exponentialRampToValueAtTime(120, t + 0.4);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.7, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start(t, Math.random() * 0.5); src.stop(t + 0.5);
+  }
+
+  // Raid alarm (level 27): two short rising beeps when the pirate ship shows up.
+  alarm() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), st = t + i * 0.22;
+      o.type = 'square'; o.frequency.setValueAtTime(i % 2 ? 520 : 740, st);
+      g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(0.18, st + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, st + 0.18);
+      o.connect(g); g.connect(ctx.destination); o.start(st); o.stop(st + 0.2);
+    }
+  }
+
   explode() {
     if (!this.ctx || !this.buf.explosion) return;
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain();

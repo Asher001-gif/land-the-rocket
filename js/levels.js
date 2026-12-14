@@ -471,4 +471,71 @@ export const LEVELS = [
     heat: { up: 0.25, down: 0.1 },
     howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Thrusting heats the rocket: let it cool or it burns!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Thrusting heats the rocket: let it cool or it burns!' },
   },
+  {
+    id: 26,
+    name: 'Pirate Ship',
+    tagline: 'Arr, ye be warned.',
+    width: 110,
+    halfDepth: 4,
+    // Start island (x 0-22, always SAFE: cannonballs vanish before they get there), a middle islet, the goal island, and then a PIRATE SHIP (the carrier model from level 21 with
+    // cannons, `pirate`) lying in the water behind the goal. It fires VOLLEYS of cannonballs at you (`volleys`): every `gap` seconds (random) the barrels swing round and `aim`
+    // seconds later they fire. Every volley is a different pattern (`makeVolley` in js/physics.js never picks the same one twice in a row and rerolls near-copies), so you cannot
+    // memorise it: dodge, and land between volleys. A cannonball that touches the rocket - in the air OR standing on an island - destroys it; balls explode on the islands and in the sea.
+    // Flying into the ship crashes you too. `pirate`: bx = where the bow is, y = deck height above the sea, cannons[].x = where each cannon stands along the deck.
+    heights: fromSegments(110, [[0, 2, 1], [2, 20, 3], [20, 22, 2], [32, 34, 2], [34, 48, 3], [48, 50, 2], [58, 60, 2], [60, 78, 3], [78, 80, 2]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 66, x1: 70 },
+    pirate: { bx: 92, y: 1.5, gravity: 7, cannons: [{ x: 0.9 }, { x: 2.6 }, { x: 4.3 }, { x: 6.0 }] },
+    volleys: { first: 3.5, gap: [2.2, 3.4], aim: 0.8, safeX: 27 },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Dodge the cannonballs and land between volleys!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Dodge the cannonballs and land between volleys!' },
+    trees: [[3, -3], [12, -4], [17, -3], [37, -4], [44, -3], [63, -4], [74, -3]],
+    bounds: { minX: -40, maxX: 120, maxY: 60 },
+    camera: { offset: [9, 7, 21], roll: 0, fov: 45 },
+  },
+  {
+    id: 27,
+    name: 'Save the Base',
+    tagline: 'Save the base!',
+    width: 110,
+    halfDepth: 4,
+    // Three islands. You start on the ROOF of a small military bunker (`bunker`, the base) on island 1. There is no goal block. The moment you fly over island 2 (`raid.triggerX`)
+    // a pirate ship sails in between islands 2 and 3 and swings its cannons towards the base. After `raid.fuse` seconds (the red CANNONS bar) it fires three cannonballs aimed at the
+    // bunker (`raid.target`, they take `raid.flight` seconds to arrive). If a ball hits the base - or you - you lose. To WIN you must crash the rocket into the ship BEFORE it fires
+    // (after the shots leave, ramming it is too late). Physics: `Lander.runRaid` / `checkShip` in js/physics.js; ship + barrels in world.js (`setPirate`).
+    heights: fromSegments(110, [[0, 2, 1], [2, 22, 3], [22, 24, 2], [5, 11, 6], [34, 36, 2], [36, 54, 3], [54, 56, 2], [78, 80, 2], [80, 98, 3], [98, 100, 2]]),
+    bunker: { x0: 5, x1: 11, base: 3, door: 7 },
+    start: { x0: 6, x1: 9 },            // on the bunker roof
+    goal: { x0: -50, x1: -46 },         // (unused: noGoal)
+    noGoal: true,
+    pirate: { bx: 62, y: 1.5, gravity: 7, cannons: [{ x: 0.9 }, { x: 2.6 }, { x: 4.3 }, { x: 6.0 }] },
+    raid: { triggerX: 34, slide: 46, arrive: 2.6, fuse: 9, flight: 2.6, target: { x: 8, y: 4.6 }, base: { x0: 4.6, x1: 11.4, top: 6.3 }, shots: [0, 1, 2], gapT: 0.3 },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Crash into the pirate ship before it fires at the base!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Crash into the pirate ship before it fires!' },
+    trees: [[3, -3], [15, -4], [19, -3], [40, -4], [50, -3], [84, -4], [93, -3]],
+    bounds: { minX: -40, maxX: 135, maxY: 60 },
+    camera: { offset: [9, 7, 21], roll: 0, fov: 45 },
+  },
+  {
+    id: 28,
+    name: 'Simon Says',
+    tagline: 'Simon says',
+    width: 100,
+    halfDepth: 4,
+    // Start island, then a LARGE second island with two coloured platforms (green and yellow, `simon.platforms`) and a big black SCREEN standing behind them (`simon.screen`, drawn
+    // behind the flight plane so it never blocks the view). When you get near it (`simon.near`) the screen wakes up and plays a random colour pattern one colour at a time; once it
+    // says "YOUR TURN" you must land on the platforms in the same order. Three rounds: 1 colour, then 2, then 3 (the pattern grows and is replayed each round). A correct round
+    // shows a thumbs-up; landing on the wrong platform shows a thumbs-down and destroys the rocket. Re-rolled on every restart. No goal block: finishing round 3 wins.
+    // Logic: `Lander.updateSimon` / `checkSimon` in js/physics.js; the screen (a canvas texture) in world.js (`setScreen`).
+    heights: fromSegments(100, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [28, 30, 2], [30, 94, 3], [94, 96, 2]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: -50, x1: -46 },         // (unused: noGoal)
+    noGoal: true,
+    simon: {
+      platforms: [{ id: 'green', x0: 41, x1: 45 }, { id: 'yellow', x0: 63, x1: 67 }],
+      screen: { cx: 54, w: 18, h: 9, y: 4.2, z: -4 }, near: 26, rounds: 3,
+    },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Watch the screen, then land on the colours in the same order!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Watch the screen, then land on the colours in the same order!' },
+    trees: [[3, -3], [12, -4], [16, -3], [34, -4], [78, -4], [86, -3], [91, -4]],
+    bounds: { minX: -40, maxX: 130, maxY: 60 },
+    camera: { offset: [9, 7, 23], roll: 0, fov: 45 },
+  },
 ];

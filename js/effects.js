@@ -55,6 +55,24 @@ export class Effects {
     }
   }
 
+  // Cannon fired (pirate levels): a flash of sparks and a puff of smoke at the muzzle, pointing the way the barrel points (e = elevation, the barrel aims towards -X).
+  cannon(x, y, e) {
+    const dx = -Math.cos(e), dy = Math.sin(e);
+    for (let i = 0; i < 12; i++) { const sp = 3 + Math.random() * 6, j = () => (Math.random() - 0.5) * 2.5; this.emit(x, y, 0, dx * sp + j(), dy * sp + j(), j() * 0.5, 0.25 + Math.random() * 0.2, 0.16 + Math.random() * 0.14, i % 2 ? 0xffd93b : 0xff8a1f); }
+    for (let i = 0; i < 6; i++) this.emit(x + dx * 0.3, y + dy * 0.3, (Math.random() - 0.5) * 0.8, dx * (1 + Math.random() * 2), dy * (1 + Math.random() * 2) + 0.6, (Math.random() - 0.5), 0.9 + Math.random() * 0.4, 0.4 + Math.random() * 0.3, 0x8a8f99);
+  }
+
+  // The barrel swinging round to aim: just a little puff of smoke so you can see which cannons are about to fire.
+  aimPuff(x, y) { for (let i = 0; i < 2; i++) this.emit(x, y, 0, (Math.random() - 0.5), 0.6 + Math.random(), (Math.random() - 0.5) * 0.5, 0.7, 0.3, 0xb9bec7); }
+
+  // A cannonball landing: earth and sparks on an island, a splash in the sea.
+  impact(x, y, water) {
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI, s = 2 + Math.random() * 5;
+      this.emit(x, y, 0, Math.cos(a) * s, Math.sin(a) * s + 2, (Math.random() - 0.5) * 3, 0.5 + Math.random() * 0.4, 0.18 + Math.random() * 0.2, water ? (i % 2 ? 0xbfe6ff : 0x4fa8f0) : (i % 3 === 0 ? 0xffb02e : (i % 2 ? 0x7f522f : 0x8a8f99)), 12);
+    }
+  }
+
   confetti(x, y) {
     const cols = [0xff5d5d, 0xffd93b, 0x4fc3ff, 0x7ee081, 0xffffff];
     for (let i = 0; i < 70; i++) {

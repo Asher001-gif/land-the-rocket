@@ -302,6 +302,13 @@ function frame(now) {
     const prev = lander.state;
     const inp = { left: keys.left || touch.left, right: keys.right || touch.right, up: keys.up || touch.up };
     lander.update(dt, inp);
+    if (lander.ev.length) for (const e of lander.ev.splice(0)) {   // pirate levels: cannons firing, balls landing, the raid alarm
+      if (e.t === 'fire') { sfx.boom(); effects.cannon(e.x, e.y, e.e); }
+      else if (e.t === 'aim') effects.aimPuff(e.x, e.y);
+      else if (e.t === 'impact') effects.impact(e.x, e.y, e.water);
+      else if (e.t === 'alarm') sfx.alarm();
+    }
+    for (const b of lander.balls) if (Math.random() < 0.5) effects.emit(b.x, b.y, 0, 0, 0.3, 0, 0.35, 0.2, 0x8a8f99);   // smoke trail behind each cannonball
     const dprev = duo ? duo.state : '';
     if (duo) duo.update(dt, inp);                      // level 20: the second rocket gets exactly the same keys (a rocket that has won ignores them)
     if (ghost && ghost.state !== 'crashed') {          // level 16: the mirror copies you, left and right swapped
@@ -324,6 +331,7 @@ function frame(now) {
       if (lander.state === 'crashed') {
         view.group.visible = false; sfx.explode(); effects.explode(lander.crash.x, lander.crash.y, lander.crash.water); flashT = 0.9; flashPos = [lander.crash.x, Math.max(lander.crash.y, 1)];
         resultTimer = 0.45; photo = null; photoDue = 0.3; lander.pending = ['crash', lander.crash.reason];
+        if (lander.rammed) { sfx.explode(); effects.explode(lander.crash.x + 1.5, lander.crash.y + 0.5, false); winRun(); }   // level 27: crashing into the pirate ship IS the win (the ship sinks)
       } else if (lander.state === 'won') {
         if (!duo || duo.state === 'won') winRun(); else effects.confetti(lander.x, lander.y);   // two-rocket level: rocket 1 is parked, rocket 2 still has to land
       }
@@ -373,6 +381,12 @@ function frame(now) {
     }
     setStormFlash(mode === 'paused' ? 0 : fl);
   }
+  if (world.setPirate) world.setPirate(lander.sx, level.raid ? lander.raidOn : true, lander.rammed, lander.aim);   // pirate levels: ship position, barrels
+  if (world.setBalls) world.setBalls(lander.balls);                  // pirate levels: cannonballs
+  if (world.setScreen) world.setScreen(lander.simon);                // level 28: the Simon Says screen
+  { const showCannon = !!level.raid && lander.raidOn && mode !== 'menu' && mode !== 'levels', cn = $('cannon');      // level 27: countdown to the pirates' volley
+    cn.classList.toggle('hidden', !showCannon);
+    if (showCannon) { const cp = Math.max(0, Math.min(1, lander.fired ? 1 : lander.raidT / level.raid.fuse)); $('cannonBar').style.clipPath = `inset(0 ${(100 - cp * 100).toFixed(1)}% 0 0)`; cn.classList.toggle('hot', cp > 0.75); } }
   if (world.setShip) world.setShip(lander.sy);                       // boat level: lift the ship to the current wave height
   if (world.setMover) world.setMover(lander.off);                    // moving-island level: slide the island
   view.sync(lander, clock);
