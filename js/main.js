@@ -92,7 +92,7 @@ function loadLevel(i) {
   if (world) { scene.remove(world.group); world.dispose(); }
   world = buildWorld(level); scene.add(world.group);
   camera.fov = level.camera.fov; camera.updateProjectionMatrix();
-  applyMood(!!level.night, !!level.storm); applyDevice();
+  applyMood(!!level.night, !!level.storm); applyDevice(); applyRetro();
   if (windFx) { windFx.dispose(scene); windFx = null; }
   if (level.wind) windFx = new WindStreaks(scene, level);
   effects.clear(); resetLevel();
@@ -122,7 +122,9 @@ function baseOffset() {
   const o = level.camera.offset, k = Math.max(1, 1.5 - camera.aspect * 0.5 + (camera.aspect < 1 ? (1 - camera.aspect) * 0.8 : 0));
   return new THREE.Vector3(o[0] * k, o[1] * k, o[2] * k);
 }
-const camOffset = () => baseOffset().multiplyScalar(camZoom);
+// Fixed-camera levels (level.camera.fixed, level 29): square-on 2D view that always shows the whole level (width `halfW`, height `halfH` blocks each side of the centre).
+function fixedDist() { const f = level.camera.fixed, t = Math.tan((camera.fov * Math.PI) / 360); return Math.max(f.halfW / (t * camera.aspect), f.halfH / t); }
+const camOffset = () => level.camera.fixed ? new THREE.Vector3(0, 0, fixedDist()) : baseOffset().multiplyScalar(camZoom);
 // Level 20: how far to pull the camera back so both rockets stay on screen (1 = normal distance).
 function zoomTarget() {
   if (!duo) return 1;
@@ -131,6 +133,7 @@ function zoomTarget() {
 }
 const ghostAlive = () => !!ghost && ghost.state !== 'crashed';
 function followTarget() {
+  if (level.camera.fixed) return new THREE.Vector3(level.camera.fixed.cx, level.camera.fixed.cy, 0);
   if (duo) return new THREE.Vector3((lander.x + duo.x) / 2 + 1.5, Math.max(lander.y, duo.y, 4) + 1, 0);   // level 20: frame both rockets
   if (blindOn) return new THREE.Vector3(level.blind.camX, 5, 0);       // level 15: parked on the goal island, the rocket is off screen
   if (ghostAlive()) {       // level 16: keep the mirror line centred so both rockets stay in view, but never let the player leave the screen
@@ -157,9 +160,17 @@ function applyCamera(dt) {
 }
 function snapCamera() { camZoom = zoomTarget(); camTarget.copy(followTarget()); applyCamera(0); }
 
+// Retro levels (level.retro): draw at a low resolution (~288 px tall) and let the browser scale it up with hard pixel edges.
+const basePR = renderer.getPixelRatio();
+function applyRetro() {
+  const on = !!(level && level.retro);
+  renderer.setPixelRatio(on ? Math.min(basePR, 288 / innerHeight) : basePR);
+  renderer.domElement.style.imageRendering = on ? 'pixelated' : '';
+  renderer.setSize(innerWidth, innerHeight, false);
+}
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); applyDevice();
+  applyRetro(); camera.aspect = w / h; camera.updateProjectionMatrix(); applyDevice();
 }
 addEventListener('resize', resize);
 
@@ -215,6 +226,7 @@ function showResult(win, text) {
   $('polaroidLine').textContent = quip;
   const line = $('resLine'); line.textContent = quip; line.classList.toggle('hidden', !!photo);
   line.style.animation = 'none'; void line.offsetWidth; line.style.animation = '';
+  { const ce = $('coinsWon'), show = win && !!level.coins; ce.classList.toggle('hidden', !show); if (show) ce.textContent = '🪙 Coins collected: ' + lander.coinCount + ' / ' + level.coins.length; }
   const hasNext = win && !!LEVELS[levelIdx + 1];
   $('btnNext').classList.toggle('hidden', !hasNext);
   $('btnRetry').textContent = 'Retry';
@@ -307,6 +319,7 @@ function frame(now) {
       else if (e.t === 'aim') effects.aimPuff(e.x, e.y);
       else if (e.t === 'impact') effects.impact(e.x, e.y, e.water);
       else if (e.t === 'alarm') sfx.alarm();
+      else if (e.t === 'coin') sfx.coin();
     }
     for (const b of lander.balls) if (Math.random() < 0.5) effects.emit(b.x, b.y, 0, 0, 0.3, 0, 0.35, 0.2, 0x8a8f99);   // smoke trail behind each cannonball
     const dprev = duo ? duo.state : '';
@@ -366,6 +379,7 @@ function frame(now) {
   { const showHeat = !!level.heat && mode !== 'menu' && mode !== 'levels', tm = $('temp');       // heat level: temperature meter (green -> yellow -> orange -> red)
     tm.classList.toggle('hidden', !showHeat);
     if (showHeat) { const hp = Math.max(0, Math.min(1, lander.heat)); $('tempBar').style.clipPath = `inset(0 ${(100 - hp * 100).toFixed(1)}% 0 0)`; tm.classList.toggle('hot', hp > 0.8); } }
+  if (world.setCoins) world.setCoins(lander.got, clock);            // coin level: spinning coins
   if (world.setSteam) world.setSteam(clock, lander.kt);        // kitchen levels: steam puffs
   if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
   if (blindOn && lander.x >= level.blind.revealX) blindOn = false;     // level 15: the rocket arrived, the camera follows it again

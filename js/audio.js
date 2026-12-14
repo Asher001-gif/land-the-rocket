@@ -145,6 +145,18 @@ export class Sfx {
     src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start(t, Math.random() * 0.5); src.stop(t + 0.5);
   }
 
+  // Coin pickup (level 29), synthesized: two quick square-wave blips, the second a fifth higher (the classic arcade 'ding').
+  coin() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    [[988, 0], [1319, 0.07]].forEach(([f, d]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(f, t + d);
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.16, t + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d + (d ? 0.22 : 0.08));
+      o.connect(g); g.connect(ctx.destination); o.start(t + d); o.stop(t + d + 0.25);
+    });
+  }
+
   // Raid alarm (level 27): two short rising beeps when the pirate ship shows up.
   alarm() {
     if (!this.ctx) return;

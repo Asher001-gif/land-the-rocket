@@ -332,6 +332,17 @@ export function buildWorld(level) {
       new THREE.MeshBasicMaterial({ color: 0x3d8bff, transparent: true, opacity: 0.16, depthWrite: false }));
     m.position.set((p.x0 + p.x1) / 2, h + 3, 0); group.add(m);
   }
+  // Coins (level.coins): flat gold discs that spin about the vertical axis (face-on, then edge-on), bobbing a little. A picked-up coin pops (grows, shrinks) and disappears.
+  const coinMeshes = [], coinGeo = [], coinMat = [];
+  if (level.coins) {
+    const cg = new THREE.CylinderGeometry(0.62, 0.62, 0.16, 20).rotateX(Math.PI / 2), ig = new THREE.CylinderGeometry(0.4, 0.4, 0.2, 20).rotateX(Math.PI / 2);
+    const cm = new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0x6b4a00 }), im = new THREE.MeshLambertMaterial({ color: 0xe0a100, emissive: 0x4a3200 });
+    coinGeo.push(cg, ig); coinMat.push(cm, im);
+    level.coins.forEach((c, i) => {
+      const m = new THREE.Group(); m.add(new THREE.Mesh(cg, cm), new THREE.Mesh(ig, im));
+      m.position.set(c.x, c.y, 0); m.userData = { i, t0: -1 }; group.add(m); coinMeshes.push(m);
+    });
+  }
   let goalCur = 0, goalTarget = 0, lastT = null;
 
   // Switch gate (level.gate): a tall slab that rises while the pad is pressed, plus the red/green pad itself.
@@ -455,6 +466,16 @@ export function buildWorld(level) {
       });
       steamMesh.instanceMatrix.needsUpdate = true;
     },
+    setCoins(got, t) {                   // coin levels: spin / bob the coins, pop the ones that were picked up
+      for (const m of coinMeshes) {
+        const i = m.userData.i;
+        if (got[i]) {
+          if (m.userData.t0 < 0) m.userData.t0 = t;
+          const u = (t - m.userData.t0) / 0.3; m.visible = u < 1; m.scale.setScalar(1 + Math.sin(Math.min(1, u) * Math.PI) * 0.6);
+        } else { m.userData.t0 = -1; m.visible = true; m.scale.setScalar(1); }
+        m.rotation.y = t * 3.2 + i * 0.7; m.position.y = level.coins[i].y + Math.sin(t * 2.2 + i) * 0.18;
+      }
+    },
     setMover(off) { if (moverGroup) moverGroup.position.x = level.mover.bx + off; },   // moving-island levels
     setPirate(x, show, sunk, aim) {      // pirate levels: where the ship is, is it there yet, has it been rammed, and each barrel's elevation
       if (!pirate) return;
@@ -506,6 +527,6 @@ export function buildWorld(level) {
       for (let i = 0; i < p.length; i += 3) p[i + 1] = kit ? 0 : Math.sin(base[i] * 0.45 + t * 1.4) * 0.07 + Math.cos(base[i + 2] * 0.5 + t * 1.1) * 0.07;
       inner.attributes.position.needsUpdate = true;
     },
-    dispose() { pGeo.forEach((o) => o.dispose()); pMat.forEach((o) => o.dispose()); if (flagTex) flagTex.dispose(); if (ballMesh) ballMesh.dispose(); screenGeo.forEach((o) => o.dispose()); screenMat.forEach((o) => o.dispose()); if (screenTex) screenTex.dispose(); hoopParts.forEach((o) => o.dispose()); if (steamMesh) { steamMesh.geometry.dispose(); steamMesh.material.dispose(); } if (clothTex) clothTex.dispose(); if (shipGeo) { shipGeo.dispose(); shipMat.dispose(); padGeo.dispose(); padMat2.dispose(); } if (cloudMat) { cloudMat.dispose(); cloudGeo.dispose(); boltMat.dispose(); } if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
+    dispose() { coinGeo.forEach((o) => o.dispose()); coinMat.forEach((o) => o.dispose()); pGeo.forEach((o) => o.dispose()); pMat.forEach((o) => o.dispose()); if (flagTex) flagTex.dispose(); if (ballMesh) ballMesh.dispose(); screenGeo.forEach((o) => o.dispose()); screenMat.forEach((o) => o.dispose()); if (screenTex) screenTex.dispose(); hoopParts.forEach((o) => o.dispose()); if (steamMesh) { steamMesh.geometry.dispose(); steamMesh.material.dispose(); } if (clothTex) clothTex.dispose(); if (shipGeo) { shipGeo.dispose(); shipMat.dispose(); padGeo.dispose(); padMat2.dispose(); } if (cloudMat) { cloudMat.dispose(); cloudGeo.dispose(); boltMat.dispose(); } if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
   };
 }

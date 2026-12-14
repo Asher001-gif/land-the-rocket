@@ -538,4 +538,30 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 130, maxY: 60 },
     camera: { offset: [9, 7, 23], roll: 0, fov: 45 },
   },
+  {
+    id: 29,
+    name: 'Insert a Coin',
+    tagline: 'Insert a coin!',
+    width: 56,
+    halfDepth: 4,
+    // Retro 2D side-scroller: three islands in a row, ALL visible on screen at once (the camera is fixed and square-on, `camera.fixed`, and the picture is drawn low-res and
+    // pixelated, `retro`). Fly through the spinning gold coins (`coins`, each { x, y } in blocks; picked up within ~1.35 blocks of the rocket) - they are optional, the win count is
+    // shown on the result screen. Fuel bar as in level 6: thrusting burns it, stand landed on a blue pad (`fuelPads`) to refill it. Land on the black & white block on island 3.
+    // Logic: `Lander.collect` (js/physics.js); coins drawn by `world.setCoins` (js/world.js); fixed camera / pixel look / result text in js/main.js.
+    heights: fromSegments(56, [[0, 2, 1], [2, 13, 3], [13, 15, 2], [20, 22, 2], [22, 33, 3], [33, 35, 1], [40, 42, 2], [42, 53, 3], [53, 55, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 46, x1: 50 },           // on the THIRD island
+    fuel: { max: 100, burn: 19, refill: 22 },
+    fuelPads: [{ x0: 9, x1: 13 }, { x0: 26, x1: 30 }],
+    coins: [
+      { x: 9, y: 7.5 }, { x: 11.5, y: 9.5 }, { x: 14, y: 9.5 }, { x: 16.5, y: 10.5 }, { x: 18.5, y: 9.5 },
+      { x: 21.5, y: 8 }, { x: 24, y: 6.5 }, { x: 27, y: 9.5 }, { x: 30, y: 8 }, { x: 33, y: 9.5 },
+      { x: 36, y: 10.5 }, { x: 38.5, y: 9.5 }, { x: 41.5, y: 8 }, { x: 44, y: 6.5 }, { x: 47, y: 9 },
+    ],
+    retro: true,
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Grab the coins, refuel on the blue pads, land on the black &amp; white block', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Grab the coins, refuel on the blue pads, land on the black &amp; white block' },
+    trees: [],
+    bounds: { minX: -1, maxX: 57, maxY: 25 },    // = the edges of the screen
+    camera: { offset: [0, 0, 40], roll: 0, fov: 45, fixed: { cx: 28, cy: 9, halfW: 32, halfH: 14 } },
+  },
 ];

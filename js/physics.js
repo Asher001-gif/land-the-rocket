@@ -64,6 +64,7 @@ export class Lander {
     this.heat = 0; this.kt = 0;                                  // heat levels: temperature 0..1 (1 = burnt up); kitchen levels: steam clock
     this.fuel = L.fuel ? L.fuel.max : 0;                        // fuel levels: remaining fuel (0..max)
     this.refueling = false;
+    this.got = (L.coins || []).map(() => false); this.coinCount = 0;   // coin levels: which coins are picked up, and how many
     this.padDrain = this.rollPads();                            // gamble level: which fuel pads drain instead of refill (re-rolled every restart)
     this.st = 0; this.sy = this.shipLevel(0); this.sv = 0; this.sRise = 0;   // boat level: clock, deck height, deck speed, rise this frame
     this.mt = 0; this.off = 0; this.moverV = 0;                 // moving-island levels: clock, current offset, current speed
@@ -95,6 +96,7 @@ export class Lander {
   }
 
   update(dt, inp) {
+    if (this.level.coins && this.state !== 'crashed') this.collect();
     if (this.shiftTimer > 0 && this.state !== 'crashed') {      // the goal slides away shortly after a fake "win"
       this.shiftTimer -= dt;
       if (this.shiftTimer <= 0) { this.shifted = { from: this.goal, to: this.shiftTo }; this.goal = this.shiftTo; this.shiftTo = null; this.shiftTimer = 0; }
@@ -400,6 +402,15 @@ export class Lander {
       if (this.hoopHit(hx, hy)) return this.doCrash(hy > this.level.hoop.rimY - 0.5 ? 'Clank! The rocket hit the rim of the hoop.' : 'Tangled in the net! Come in from above and drop straight through the hoop.');
     }
     if (touch) this.touchdown();
+  }
+
+  // ---- coin levels ----
+  // Level 29: touch a spinning coin (within 1.35 blocks of the rocket's centre) to pick it up. Sends a 'coin' event for the sound.
+  collect() {
+    const C = this.level.coins;
+    for (let i = 0; i < C.length; i++) {
+      if (!this.got[i] && Math.hypot(C[i].x - this.x, C[i].y - this.y) < 1.35) { this.got[i] = true; this.coinCount++; this.ev.push({ t: 'coin' }); }
+    }
   }
 
   // ---- fuel levels ----

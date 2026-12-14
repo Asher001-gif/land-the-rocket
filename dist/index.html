@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Land the Rocket</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading"><div>Loading…<pre id="diag" style="font:14px/1.4 monospace;font-weight:400;white-space:pre-wrap;max-width:90vw;margin:16px auto 0;text-align:left"></pre></div></div>
+
+<div id="levelTag"></div>
+<button id="btnPause" class="iconbtn hidden" aria-label="Pause"><i></i><i></i><i></i></button>
+<button id="btnResume" class="iconbtn back hidden" aria-label="Back to game">← Back</button>
+
+<!-- Fuel bar (only on levels with fuel) -->
+<div id="fuel" class="hidden"><span>FUEL</span><div id="fuelTrack"><div id="fuelBar"></div></div></div>
+<!-- Launch power meter (slingshot levels) -->
+<div id="power" class="hidden"><span>POWER</span><div id="powerTrack"><div id="powerBar"></div></div></div>
+<!-- Temperature meter (heat levels) -->
+<div id="temp" class="hidden"><span>TEMP</span><div id="tempTrack"><div id="tempBar"></div></div></div>
+<!-- Cannon countdown (level 27: how long until the pirate ship fires) -->
+<div id="cannon" class="hidden"><span>CANNONS</span><div id="cannonTrack"><div id="cannonBar"></div></div></div>
+<div id="howto">A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Land on the black &amp; white block</div>
+
+<!-- Home / current level screen -->
+<div id="menu" class="screen">
+  <h1>LAND THE<br>ROCKET</h1>
+  <button class="btn" id="btnPlay">Play</button>
+  <button class="btn" id="btnLevels">Level</button>
+</div>
+
+<!-- Level select -->
+<div id="levels" class="screen hidden">
+  <h2>Select Level</h2>
+  <div id="grid"></div>
+  <button class="btn" id="btnBack">Back</button>
+</div>
+
+<!-- Pause menu -->
+<div id="pause" class="screen hidden">
+  <h2>Paused</h2>
+  <button class="btn" id="btnPauseRetry">Retry</button>
+  <button class="btn" id="btnPauseMenu">Menu</button>
+</div>
+
+<!-- Level intro text (fades out after Play) -->
+<div id="intro" class="hidden"><strong id="introLevel"></strong><small id="introTag"></small></div>
+
+<!-- Win / crash: photo on the left, line + buttons on the right -->
+<div id="result" class="screen hidden">
+  <figure id="polaroid" class="hidden"><img id="polaroidImg" alt="Result photo"><figcaption id="polaroidCap"></figcaption><p id="polaroidLine"></p></figure>
+  <div id="resSide">
+    <p id="resLine"></p>
+    <button class="btn" id="btnNext">Next</button>
+    <button class="btn" id="btnRetry">Retry</button>
+    <button class="btn" id="btnResultLevels">Menu</button>
+  </div>
+</div>
+<div id="flash" class="hidden"></div>
+<div id="stormFlash"></div>
+
+<!-- Touch controls (phones/tablets): rotate buttons; tap anywhere else to thrust -->
+<div id="touch" class="hidden">
+  <button data-k="left">◀</button><button data-k="right">▶</button>
+</div>
+
+<script>
+/* Plain ES5 on purpose: runs on old TV browsers (LG webOS) where the ES-module game code may fail to load.
+   Instead of hanging silently on "Loading…", show why. */
+(function () {
+  var d = function () { return document.getElementById('diag'); };
+  var say = function (m) { var e = d(); if (e) e.textContent += m + '\n'; };
+  window.__loadFailed = false;
+  window.addEventListener('error', function (e) {
+    window.__loadFailed = true;
+    say('Error: ' + (e.message || 'script failed to load') + (e.filename ? '\n  at ' + e.filename + ':' + e.lineno : ''));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    window.__loadFailed = true;
+    say('Error: ' + (e.reason && e.reason.message || e.reason));
+  });
+  setTimeout(function () {
+    var l = document.getElementById('loading');
+    if (!l || l.className.indexOf('hidden') >= 0) return;
+    var m = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent), gl2 = false;
+    try { gl2 = !!document.createElement('canvas').getContext('webgl2'); } catch (x) {}
+    say('Still loading after 8s.\nChromium: ' + (m ? m[1] : '?') + '  WebGL2: ' + gl2 + '\nUA: ' + navigator.userAgent);
+  }, 8000);
+})();
+</script>
+<!-- Legacy-friendly bundle (ES2016, no modules) built from js/main.js by build.sh; works on old TV browsers such as LG webOS. -->
+<script src="game.bundle.js"></script>
+</body>
+</html>

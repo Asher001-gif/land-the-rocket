@@ -127,3 +127,7 @@ h2.win { color: #ffe066; } h2.lose { color: #ff8a80; }
 .iconbtn:active { transform: scale(.94); }
 .iconbtn.hidden { display: none; }
 .iconbtn.back { width: auto; padding: 0 16px; font-family: 'Lilita One', system-ui, sans-serif; font-size: 18px; color: #fff; letter-spacing: .5px; }
+
+/* Level 29: coins collected, shown on the win screen */
+#coinsWon { margin: 0 0 2px; font-family: "Lilita One", sans-serif; font-size: clamp(22px, 4.6vh + 6px, 34px); color: #ffd23f; text-shadow: 0 2px 0 rgba(0,0,0,.45); }
+#coinsWon.hidden { display: none; }
