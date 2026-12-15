@@ -489,16 +489,20 @@ export function buildWorld(level) {
   // Ghost ship from the same carrier mesh, tinted.
   const archShip = new THREE.Group();
   {
-    const m = SHIP_MESH, c3 = new THREE.Color(0x7dff9a);
-    const pos = m.attributes.position, nor = m.attributes.normal, col = m.attributes.color;
+    // SHIP_MESH is plain data ({v: verts, t: tri indices, c: per-tri colour idx}), not a BufferGeometry: build the geometry the same way the real ship does.
+    const m = SHIP_MESH;
+    const pos = new Float32Array(m.t.length * 3), arr = new Float32Array(m.t.length * 3);
+    m.t.forEach((vi, n) => {
+      pos.set([m.v[vi * 3], m.v[vi * 3 + 1], m.v[vi * 3 + 2]], n * 3);
+      // mint-green wash, slightly darker on the lower hull so the ghost still reads as a ship
+      const k = m.c[Math.floor(n / 3)] === 2 ? 0.8 : 1;
+      arr.set([0.49 * k, 0.88 * k, 0.55 * k], n * 3);
+    });
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', pos); if (nor) g.setAttribute('normal', nor);
-    // wash vertex colours toward mint green
-    if (col) {
-      const arr = col.array.slice(), n = arr.length / 3;
-      for (let i = 0; i < n; i++) { arr[i * 3] = arr[i * 3] * 0.25 + 0.49; arr[i * 3 + 1] = arr[i * 3 + 1] * 0.25 + 0.88; arr[i * 3 + 2] = arr[i * 3 + 2] * 0.25 + 0.55; }
-      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    g.computeVertexNormals();
+    const col = true;
     const hull = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: !!col, color: 0x7dff9a, transparent: true, opacity: 0.4, depthWrite: false, flatShading: true }));
     archShip.add(hull);
     // simple ghost barrels
