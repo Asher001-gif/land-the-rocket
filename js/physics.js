@@ -78,6 +78,8 @@ export class Lander {
     this.toast = L.toast ? { heat: new Array(L.toast.x1 - L.toast.x0).fill(0), hit: null } : null;   // level 30: toast level (0..1) of every column of the bread, and where the flame is hitting it this frame
     this.runV = 0; this.runDir = 1;                             // level 31: speed / last direction of the runaway goal pad
     this.simon = L.simon ? this.simonInit() : null;             // level 28: the Simon Says screen state
+    this.arch = L.architect ? this.archInit() : null;           // level 33: place ship / wall / goal, then pick weather
+    this.archPulse = 0;
     this.x = (L.start.x0 + L.start.x1) / 2;
     this.y = L.sling ? this.H(this.x) + L.sling.h : (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;   // sling levels: rocket sits in a ring above the ground
     this.charge = 0; this.charging = false; this.armed = false;   // sling levels: launch power 0..1
@@ -118,7 +120,7 @@ export class Lander {
     if (this.level.steam && this.state !== 'crashed') this.kt += dt;
     if (this.level.heat && this.state !== 'crashed' && this.state !== 'won') this.updateHeat(dt, inp);
     if (this.level.storm && this.state !== 'crashed' && this.state !== 'won') this.updateStorm(dt);
-    if (this.level.pirate) this.updatePirate(dt);
+    if (this.level.pirate && !(this.arch && !this.arch.done)) this.updatePirate(dt);  // no volleys while placing
     if (this.level.simon && this.state !== 'crashed' && this.state !== 'won') this.updateSimon(dt);
     if (this.level.runner && this.state !== 'crashed' && this.state !== 'won') this.updateRunner(dt);
     if (this.state === 'crashed') return;
@@ -127,6 +129,7 @@ export class Lander {
     if (this.state === 'toppling') return this.topple(dt);
     if (this.state === 'won') { this.a += (0 - norm(this.a)) * Math.min(1, dt * 10); this.thrusting = false; return; }
 
+    if (this.arch && !this.arch.done) return this.updateArchitect(dt, inp);   // level 33: placement / weather before flight
     if (this.level.sling) { if (this.state === 'ready') return this.updateSling(dt, inp); inp = { ...inp, up: false }; }   // sling levels: one shot, no engine in flight
     this.thrusting = !!inp.up;
     if (this.grounded()) {
@@ -557,6 +560,131 @@ export class Lander {
     const [wx] = feet[pivotIdx];
     this.pivot = { wx, wy: Math.max(this.H(wx), 0), lx: FOOT[pivotIdx][0], ly: FOOT[pivotIdx][1] };
     this.state = 'toppling'; this.vx = this.vy = 0; this.w = dir * 0.5; this.thrusting = false;
+  }
+
+
+  // ---------------------------------------------------------------------------------------------------------------------------------------------
+  // Architect level (level.architect): place a cannon ship, a wall pillar and the winning-pad island, then pick weather, then fly.
+  // Left/right moves a snapped cursor; thrust places the current piece (or selects weather). Pieces may not overlap the start island or each other.
+  archInit() {
+    const A = this.level.architect;
+    return {
+      step: 0,
+      cursor: A.minX,
+      weather: 0,
+      placed: { ship: null, wall: null, goal: null },
+      upWas: true,
+      leftWas: false,
+      rightWas: false,
+      done: false,
+    };
+  }
+  archStepName() { return this.level.architect.steps[this.arch.step]; }
+  archSnap(x) {
+    const A = this.level.architect, s = A.snap || 2;
+    return Math.round(x / s) * s;
+  }
+  archSpan(kind, cursor) {
+    const A = this.level.architect;
+    if (kind === 'ship') return [cursor, cursor + A.ship.w];
+    if (kind === 'wall') return [cursor, cursor + A.wall.w];
+    if (kind === 'goal') return [cursor, cursor + A.goal.islandW];
+    return [cursor, cursor + 1];
+  }
+  archOverlaps(a0, a1, b0, b1) { return a0 < b1 && b0 < a1; }
+  archValid(kind, cursor) {
+    const A = this.level.architect;
+    if (cursor < A.minX || cursor > A.maxX) return false;
+    const [lo, hi] = this.archSpan(kind, cursor);
+    if (this.archOverlaps(lo, hi, 0, 24)) return false;
+    const P = this.arch.placed;
+    if (P.ship != null) {
+      const [s0, s1] = this.archSpan('ship', P.ship);
+      if (kind !== 'ship' && this.archOverlaps(lo, hi, s0 - 1, s1 + 1)) return false;
+    }
+    if (P.wall != null) {
+      const [w0, w1] = this.archSpan('wall', P.wall);
+      if (kind !== 'wall' && this.archOverlaps(lo, hi, w0 - 1, w1 + 1)) return false;
+    }
+    if (P.goal != null) {
+      const [g0, g1] = this.archSpan('goal', P.goal);
+      if (kind !== 'goal' && this.archOverlaps(lo, hi, g0 - 1, g1 + 1)) return false;
+    }
+    return true;
+  }
+  archCommit(kind, cursor) {
+    const A = this.level.architect, L = this.level, w = L.width;
+    if (kind === 'ship') {
+      this.arch.placed.ship = cursor;
+      L.pirate = { bx: cursor, y: A.ship.y, gravity: 7, cannons: A.ship.cannons.map((c) => ({ ...c })) };
+      L.volleys = { ...A.volleys };
+      this.sx = cursor;
+      this.aim = L.pirate.cannons.map(() => 0.3);
+      this.nextAt = L.volleys.first;
+      this.balls = []; this.shots = []; this.cT = 0;
+    } else if (kind === 'wall') {
+      this.arch.placed.wall = cursor;
+      const ww = A.wall.w, hh = A.wall.h;
+      if (!L.tall) L.tall = new Array(w).fill(0);
+      else L.tall = L.tall.slice();
+      for (let i = cursor; i < cursor + ww && i < w; i++) {
+        L.tall[i] = 1;
+        L.heights[i] = Math.max(L.heights[i] || 0, hh);
+      }
+      L.tallK = L.tallK || [-2, 1];
+    } else if (kind === 'goal') {
+      this.arch.placed.goal = cursor;
+      const iw = A.goal.islandW, pw = A.goal.padW, h = A.goal.h;
+      const g0 = cursor + Math.floor((iw - pw) / 2);
+      for (let i = cursor; i < cursor + iw && i < w; i++) {
+        const edge = i === cursor || i === cursor + iw - 1;
+        L.heights[i] = edge ? Math.max(1, h - 1) : h;
+      }
+      L.goal = { x0: g0, x1: g0 + pw };
+      this.goal = { x0: g0, x1: g0 + pw };
+      L.noGoal = false;
+    }
+  }
+  archApplyWeather(id) {
+    const A = this.level.architect, L = this.level;
+    delete L.night; delete L.storm; delete L.rain; delete L.wind; delete L.aurora;
+    if (id === 'night') L.night = true;
+    else if (id === 'cloudy') L.storm = { period: 1e9, warn: 0 };
+    else if (id === 'wind') L.wind = { ...A.wind };
+    this.arch.done = true;
+    this.ev.push({ t: 'arch-ready', weather: id });
+  }
+  updateArchitect(dt, inp) {
+    const A = this.level.architect, ar = this.arch;
+    this.thrusting = false; this.w = 0; this.vx = 0; this.vy = 0;
+    this.a += (0 - this.a) * Math.min(1, dt * 8);
+    this.archPulse += dt;
+    const kind = A.steps[ar.step];
+    if (kind === 'weather') {
+      if (inp.left && !ar.leftWas) ar.weather = (ar.weather + A.weathers.length - 1) % A.weathers.length;
+      if (inp.right && !ar.rightWas) ar.weather = (ar.weather + 1) % A.weathers.length;
+    } else {
+      const step = A.snap || 2;
+      if (inp.left && !ar.leftWas) ar.cursor = this.archSnap(Math.max(A.minX, ar.cursor - step));
+      if (inp.right && !ar.rightWas) ar.cursor = this.archSnap(Math.min(A.maxX, ar.cursor + step));
+    }
+    ar.leftWas = !!inp.left; ar.rightWas = !!inp.right;
+    if (inp.up && !ar.upWas) {
+      if (kind === 'weather') {
+        this.archApplyWeather(A.weathers[ar.weather].id);
+      } else if (this.archValid(kind, ar.cursor)) {
+        this.archCommit(kind, ar.cursor);
+        this.ev.push({ t: 'arch-place', kind, x: ar.cursor });
+        ar.step += 1;
+        if (ar.step < A.steps.length && A.steps[ar.step] !== 'weather') {
+          const bump = kind === 'ship' ? A.ship.w + 4 : kind === 'wall' ? A.wall.w + 4 : 4;
+          ar.cursor = this.archSnap(Math.min(A.maxX, ar.cursor + bump));
+        }
+      } else {
+        this.ev.push({ t: 'arch-invalid' });
+      }
+    }
+    ar.upWas = !!inp.up;
   }
 
   topple(dt) {

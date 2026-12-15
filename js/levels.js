@@ -624,4 +624,46 @@ export const LEVELS = [
     bounds: { minX: -40, maxX: 100, maxY: 60 },
     camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
+
+  {
+    id: 33,
+    name: "I'm Tired",
+    tagline: 'Build it. Weather it. Land it.',
+    width: 100,
+    halfDepth: 4,
+    // Architect level: only the start island exists at first. The player places a cannon ship, a wall pillar and the winning-pad island
+    // (left/right move the cursor, thrust places), then picks the weather the same way. After that the rocket flies with normal controls.
+    // Placement must not overlap the start island or earlier pieces (`arch.overlap` / `Lander.archValid`).
+    heights: fromSegments(100, [[0, 2, 1], [2, 18, 3], [18, 20, 2]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: -80, x1: -76 },
+    noGoal: true,
+    trees: [[3, -3], [12, -4], [16, -3]],
+    bounds: { minX: -40, maxX: 140, maxY: 55 },
+    camera: { offset: [9, 7, 22], roll: 0, fov: 45 },
+    architect: {
+      minX: 28,
+      maxX: 88,
+      snap: 2,
+      // order of pieces to place
+      steps: ['ship', 'wall', 'goal', 'weather'],
+      ship: { w: 8, y: 1.5, cannons: [{ x: 0.9 }, { x: 2.6 }, { x: 4.3 }, { x: 6.0 }] },
+      wall: { w: 2, h: 14 },
+      goal: { islandW: 14, padW: 4, h: 3 },
+      weathers: [
+        { id: 'day', label: 'Day time' },
+        { id: 'cloudy', label: 'Cloudy time' },
+        { id: 'wind', label: 'Air flowing' },
+        { id: 'night', label: 'Night time' },
+      ],
+      // mild wind used when "Air flowing" is chosen
+      wind: { dir: -1, a0: 0.8, a1: 5.5, y0: 3, y1: 24, thrustMin: 0.62 },
+      // light volleys once the ship is placed and play begins
+      volleys: { first: 4.0, gap: [2.8, 4.0], aim: 0.75, safeX: 24 },
+    },
+    howto: {
+      desktop: '← → move the piece &nbsp;·&nbsp; ↑ place it &nbsp;·&nbsp; Ship → wall → winning pad → weather, then fly and land!',
+      touch: '◀ ▶ move the piece &nbsp;·&nbsp; Hold to place &nbsp;·&nbsp; Ship → wall → winning pad → weather, then fly and land!',
+    },
+  },
 ];

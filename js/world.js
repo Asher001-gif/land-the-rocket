@@ -479,6 +479,14 @@ export function buildWorld(level) {
   ocean.position.set(W / 2, -0.15, 0);
   group.add(sea, ocean);
 
+
+  // Architect cursor (level 33): a translucent prism showing where the next piece will land.
+  const archGroup = new THREE.Group(); archGroup.visible = false; group.add(archGroup);
+  const archMatOk = new THREE.MeshLambertMaterial({ color: 0x6dff8a, transparent: true, opacity: 0.45, depthWrite: false });
+  const archMatBad = new THREE.MeshLambertMaterial({ color: 0xff5a5a, transparent: true, opacity: 0.45, depthWrite: false });
+  let archMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 3.2), archMatOk);
+  archGroup.add(archMesh);
+
   return {
     group,
     setGate(lift, pressed) { if (gateGroup) { gateGroup.position.y = lift; padMat.color.set(pressed ? 0x3ad05a : 0xe03a3a); } },
@@ -504,6 +512,21 @@ export function buildWorld(level) {
       }
     },
     setMover(off) { if (moverGroup) moverGroup.position.x = level.mover.bx + off; },   // moving-island levels
+    setArchMarker(kind, x, valid, pulse) {
+      if (!kind) { archGroup.visible = false; return; }
+      archGroup.visible = true;
+      const A = level.architect;
+      let w = 2, h = 3, y = 1.5;
+      if (kind === 'ship') { w = A.ship.w; h = 2.2; y = A.ship.y + 0.6; }
+      else if (kind === 'wall') { w = A.wall.w; h = A.wall.h; y = h / 2; }
+      else if (kind === 'goal') { w = A.goal.islandW; h = A.goal.h; y = h / 2; }
+      else if (kind === 'weather') { w = 6; h = 1.2; y = 10; }
+      archMesh.scale.set(w, h, 1);
+      archMesh.position.set(x + w / 2, y, 0);
+      archMesh.material = valid ? archMatOk : archMatBad;
+      const s = 1 + 0.04 * Math.sin((pulse || 0) * 6);
+      archGroup.scale.set(s, s, 1);
+    },
     setPirate(x, show, sunk, aim) {      // pirate levels: where the ship is, is it there yet, has it been rammed, and each barrel's elevation
       if (!pirate) return;
       pirate.visible = show; pirate.position.x = x;

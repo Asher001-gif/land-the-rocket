@@ -92,8 +92,42 @@ function show(name) {
   $('btnResume').classList.toggle('hidden', name !== 'pause');    // ← Back only while paused
 }
 
+
+// Rebuild terrain after the architect level mutates heights / goal / pirate (keeps the same lander).
+function rebuildWorld() {
+  if (world) { scene.remove(world.group); world.dispose(); }
+  world = buildWorld(level); scene.add(world.group);
+  if (level.wind) {
+    if (windFx) { windFx.dispose(scene); windFx = null; }
+    windFx = new WindStreaks(scene, level);
+  } else if (windFx) { windFx.dispose(scene); windFx = null; }
+  applyMood(!!level.night, !!level.storm, !!level.aurora, !!level.rain);
+  document.body.classList.toggle('rainy', !!level.rain); rain.setOn(!!level.rain);
+}
+
+function archHowTo() {
+  if (!level.architect || !lander || !lander.arch || lander.arch.done) return null;
+  const A = level.architect, kind = A.steps[lander.arch.step];
+  const labels = { ship: 'cannon ship', wall: 'wall pillar', goal: 'winning pad island', weather: 'weather' };
+  if (kind === 'weather') {
+    const w = A.weathers[lander.arch.weather];
+    return {
+      desktop: `← → change weather (${w.label}) &nbsp;·&nbsp; ↑ start the flight`,
+      touch: `◀ ▶ change weather (${w.label}) &nbsp;·&nbsp; Hold to start`,
+    };
+  }
+  const ok = lander.archValid(kind, lander.arch.cursor);
+  const tip = ok ? '↑ to place' : '↑ blocked — move clear of other pieces';
+  return {
+    desktop: `← → move the ${labels[kind]} &nbsp;·&nbsp; ${tip}`,
+    touch: `◀ ▶ move the ${labels[kind]} &nbsp;·&nbsp; ${tip}`,
+  };
+}
+
 function loadLevel(i) {
-  levelIdx = i; level = LEVELS[i];
+  levelIdx = i; level = JSON.parse(JSON.stringify(LEVELS[i]));   // deep clone so architect / runner edits never stick on the template
+  // restore non-JSON bits
+  if (LEVELS[i].camera && LEVELS[i].camera.roll === Math.PI) level.camera.roll = Math.PI;
   if (world) { scene.remove(world.group); world.dispose(); }
   world = buildWorld(level); scene.add(world.group);
   camera.fov = level.camera.fov; camera.updateProjectionMatrix();
@@ -106,6 +140,16 @@ function loadLevel(i) {
 }
 
 function resetLevel() {
+  // Architect levels mutate `level` while placing; always restart from a clean template clone.
+  if (LEVELS[levelIdx].architect) {
+    level = JSON.parse(JSON.stringify(LEVELS[levelIdx]));
+    if (LEVELS[levelIdx].camera && LEVELS[levelIdx].camera.roll === Math.PI) level.camera.roll = Math.PI;
+    if (world) { scene.remove(world.group); world.dispose(); }
+    world = buildWorld(level); scene.add(world.group);
+    applyMood(!!level.night, !!level.storm, !!level.aurora, !!level.rain);
+    document.body.classList.toggle('rainy', !!level.rain); rain.setOn(!!level.rain);
+    if (windFx) { windFx.dispose(scene); windFx = null; }
+  }
   lander = new Lander(level); blindOn = !!level.blind;
   if (view) { view.group.visible = true; view.sync(lander, 0); }
   if (level.mirror) {      // the ghost starts where the player's start pad reflects across the mirror line, never wins, and has no goal
@@ -133,6 +177,7 @@ function fixedDist() { const f = level.camera.fixed, t = Math.tan((camera.fov * 
 const camOffset = () => level.camera.fixed ? new THREE.Vector3(0, 0, fixedDist()) : baseOffset().multiplyScalar(camZoom);
 // Level 20: how far to pull the camera back so both rockets stay on screen (1 = normal distance).
 function zoomTarget() {
+  if (lander && lander.arch && !lander.arch.done) return 1.55;   // level 33: zoom out a little while placing
   if (!duo) return 1;
   const halfW = baseOffset().length() * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
   return Math.max(1, (Math.abs(lander.x - duo.x) / 2 + 9) / (halfW * 0.9));
@@ -140,6 +185,11 @@ function zoomTarget() {
 const ghostAlive = () => !!ghost && ghost.state !== 'crashed';
 function followTarget() {
   if (level.camera.fixed) return new THREE.Vector3(level.camera.fixed.cx, level.camera.fixed.cy, 0);
+  if (lander && lander.arch && !lander.arch.done) {
+    const A = level.architect;
+    const mid = (A.minX + A.maxX) / 2;
+    return new THREE.Vector3(mid * 0.55 + lander.x * 0.45, 8, 0);
+  }
   if (duo) return new THREE.Vector3((lander.x + duo.x) / 2 + 1.5, Math.max(lander.y, duo.y, 4) + 1, 0);   // level 20: frame both rockets
   if (blindOn) return new THREE.Vector3(level.blind.camX, 5, 0);       // level 15: parked on the goal island, the rocket is off screen
   if (ghostAlive()) {       // level 16: keep the mirror line centred so both rockets stay in view, but never let the player leave the screen
@@ -327,6 +377,15 @@ function frame(now) {
       else if (e.t === 'impact') effects.impact(e.x, e.y, e.water);
       else if (e.t === 'alarm') sfx.alarm();
       else if (e.t === 'coin') sfx.coin();
+      else if (e.t === 'arch-place') { sfx.coin(); rebuildWorld(); }
+      else if (e.t === 'arch-invalid') { /* soft reject */ }
+      else if (e.t === 'arch-ready') {
+        rebuildWorld();
+        applyDevice();
+        $('introLevel').textContent = 'Level ' + level.id;
+        $('introTag').textContent = 'Fly and land on the pad!';
+        const it = $('intro'); it.classList.remove('hidden'); it.style.animation = 'none'; void it.offsetWidth; it.style.animation = '';
+      }
     }
     for (const b of lander.balls) if (Math.random() < 0.5) effects.emit(b.x, b.y, 0, 0, 0.3, 0, 0.35, 0.2, 0x8a8f99);   // smoke trail behind each cannonball
     if (lander.toast && lander.toast.hit && Math.random() < 0.55) {      // level 30: the flame is toasting the bread: white wisps, dark smoke once it is nearly burnt
@@ -377,6 +436,10 @@ function frame(now) {
     if (lander.pending && mode === 'playing') { resultTimer -= dt; if (resultTimer <= 0) { const [t, s] = lander.pending; lander.pending = null; showResult(t === 'win', s); } }
   }
   if (mode !== 'playing') sfx.setThrust(false);   // menus / result screen: engine off
+  { // architect level: live howto while placing / picking weather
+    const ah = (mode === 'playing' || mode === 'result') ? archHowTo() : null;
+    if (ah) $('howto').innerHTML = isTouch ? ah.touch : ah.desktop;
+  }
   { const showFuel = !!level.fuel && mode !== 'menu' && mode !== 'levels', f = $('fuel');
     f.classList.toggle('hidden', !showFuel);
     if (showFuel) {
@@ -408,6 +471,13 @@ function frame(now) {
       if (left < w && ((left < w && left > w - 0.08) || (left < w * 0.62 && left > w * 0.62 - 0.08) || (left < w * 0.25 && left > w * 0.25 - 0.08))) fl = 0.3;
     }
     setStormFlash(mode === 'paused' ? 0 : fl);
+  }
+  if (world.setArchMarker) {
+    if (lander.arch && !lander.arch.done) {
+      const kind = level.architect.steps[lander.arch.step];
+      if (kind === 'weather') world.setArchMarker('weather', (level.architect.minX + level.architect.maxX) / 2 - 3, true, lander.archPulse);
+      else world.setArchMarker(kind, lander.arch.cursor, lander.archValid(kind, lander.arch.cursor), lander.archPulse);
+    } else world.setArchMarker(null);
   }
   if (world.setPirate) world.setPirate(lander.sx, level.raid ? lander.raidOn : true, lander.rammed, lander.aim);   // pirate levels: ship position, barrels
   if (world.setBalls) world.setBalls(lander.balls);                  // pirate levels: cannonballs
