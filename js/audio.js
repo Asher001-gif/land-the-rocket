@@ -41,6 +41,7 @@ export class Sfx {
       }
     }
     if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume();
+    if (this.rainWant && !this.rain) this._startRain();
   }
 
   /* Call every frame with whether the engine is firing. */
@@ -102,6 +103,42 @@ export class Sfx {
     T.master.gain.linearRampToValueAtTime(0, now + 0.12);
     for (const s of T.segs) { try { s.src.stop(now + 0.15); } catch (e) { /* not started yet */ } }
     setTimeout(() => { try { T.master.disconnect(); } catch (e) { /* ignore */ } }, 300);
+  }
+
+  // Rain (level 33), synthesized: a soft, steady hiss of filtered noise (the rain on the glass) plus a slower, quieter layer that swells gently, so it never sounds like a machine.
+  // `setRain(true)` starts a seamless loop (fades in), `setRain(false)` fades it out; safe to call every frame. Nothing plays until the browser has unlocked audio.
+  _noise() {
+    const ctx = this.ctx;
+    if (!this.noise) {
+      const n = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 4), ctx.sampleRate), d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = n;
+    }
+    return this.noise;
+  }
+  setRain(on) {
+    this.rainWant = on;
+    if (!this.ctx) return;
+    if (on && !this.rain) this._startRain(); else if (!on && this.rain) this._stopRain();
+  }
+  _startRain() {
+    const ctx = this.ctx, t = ctx.currentTime, master = ctx.createGain(), parts = [];
+    master.gain.setValueAtTime(0.0001, t); master.gain.linearRampToValueAtTime(0.5, t + 1.5); master.connect(ctx.destination);
+    const layer = (hp, lp, vol) => {
+      const src = ctx.createBufferSource(), a = ctx.createBiquadFilter(), b = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = this._noise(); src.loop = true; a.type = 'highpass'; a.frequency.value = hp; b.type = 'lowpass'; b.frequency.value = lp; g.gain.value = vol;
+      src.connect(a); a.connect(b); b.connect(g); g.connect(master); src.start(t, Math.random() * 3); parts.push(src); return g;
+    };
+    layer(900, 6500, 0.16);                                   // the steady patter
+    const swell = layer(300, 2200, 0.1), lfo = ctx.createOscillator(), lg = ctx.createGain();   // a softer, lower layer that breathes slowly
+    lfo.frequency.value = 0.17; lg.gain.value = 0.05; lfo.connect(lg); lg.connect(swell.gain); lfo.start(t); parts.push(lfo);
+    this.rain = { master, parts };
+  }
+  _stopRain() {
+    const R = this.rain, ctx = this.ctx, t = ctx.currentTime; this.rain = null;
+    R.master.gain.cancelScheduledValues(t); R.master.gain.setValueAtTime(R.master.gain.value, t); R.master.gain.linearRampToValueAtTime(0.0001, t + 0.6);
+    for (const p of R.parts) { try { p.stop(t + 0.7); } catch (e) { /* ignore */ } }
+    setTimeout(() => { try { R.master.disconnect(); } catch (e) { /* ignore */ } }, 900);
   }
 
   // Thunder (storm levels), synthesized so no extra audio file is needed: a sharp crack, then a deep rumble that rolls away.

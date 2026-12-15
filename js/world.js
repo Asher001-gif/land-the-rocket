@@ -16,8 +16,9 @@ export function buildWorld(level) {
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const add = (x, y, z, col) => blocks.push([x, y, z, col]);
   const { start: s, goal: g } = level;
-  const moving = !!level.goalMoves, tw = level.twin;   // `twin` (level 20): a second start pad and a second goal block
+  const moving = !!level.goalMoves || !!level.runner, tw = level.twin;   // `twin` (level 20): a second start pad and a second goal block
   const kit = level.theme === 'kitchen';
+  const aurora = !!level.aurora;     // level 32: starry sky with northern lights; the islands, the sea and everything glow softly (emissive colour cycles green/purple in `update`)
   const night = !!level.night;       // night levels: start pad looks like plain grass; the black & white goal IS drawn (on the third island) but no beacon, so it only shows in the flame glow   // goal pad is a separate, slidable object on these levels
 
   // Simon Says platforms (level 28): green / yellow checker pads flush with the ground, 5 rows deep.
@@ -32,7 +33,7 @@ export function buildWorld(level) {
       continue;
     }
     if (kit) {   // kitchen levels: ceramic plates (blue rim) standing on the tablecloth, and a layered cake (pink-and-white top) on the goal plate
-      const cakeCol = level.cake && i >= level.cake.x0 && i < level.cake.x1, ph = cakeCol ? h - level.cake.h : h;
+      const cakeCol = level.cake && i >= level.cake.x0 && i < level.cake.x1, tb = level.toast && i >= level.toast.x0 && i < level.toast.x1, ph = cakeCol ? h - level.cake.h : (tb ? h - level.toast.thick : h);   // tb: under the slice of bread (level 30), which is drawn separately
       for (let k = -K; k <= K; k++) {
         const onCake = cakeCol && Math.abs(k) <= 2, hh = onCake ? h : ph, edge = Math.abs(k) === K || level.heights[i - 1] === 0 || level.heights[i + 1] === 0 || level.heights[i - 1] === undefined;
         for (let j = 0; j < hh; j++) {
@@ -156,7 +157,8 @@ export function buildWorld(level) {
     add(S.cx - 2, S.base + 1.5, -2, C.potDark[0]); add(S.cx + 2, S.base + 1.5, -2, C.potDark[0]);   // handles
   }
 
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), blocks.length);
+  const blockMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), blockMat, blocks.length);
   const d = new THREE.Object3D(), col = new THREE.Color();
   blocks.forEach(([x, y, z, c], n) => {
     d.position.set(x, y, z); d.updateMatrix(); mesh.setMatrixAt(n, d.matrix);
@@ -164,6 +166,29 @@ export function buildWorld(level) {
   });
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
+
+  // Level 30: the slice of bread. Cells are 1 block (`thick` layers, rounded corners, darker crust around the edge); each column's colour follows its toast level (cream -> golden -> brown -> black), see `setToast`.
+  // The slice drops onto the plate when the level (re)starts and bounces once. It sits exactly on top of the solid columns `level.toast.x0..x1` (the plate under it is one block lower).
+  let toastGroup = null, toastMesh = null, toastCells = [], toastGeo = null, toastMat = null, toastT0 = null, toastKey = '';
+  const TOAST_STOPS = [[0, 0xf7d98a, 0xa8642a], [0.3, 0xe6b54e, 0x8f511f], [0.6, 0xbf7a2c, 0x70401a], [0.85, 0x6e4018, 0x432610], [1, 0x16100a, 0x16100a]];   // [toast level, crumb colour, crust colour]
+  const toastColor = (h, crust, out) => {
+    const k = crust ? 2 : 1; h = Math.max(0, Math.min(1, h));
+    let a = TOAST_STOPS[0], b = TOAST_STOPS[1];
+    for (let n = 1; n < TOAST_STOPS.length; n++) if (h <= TOAST_STOPS[n][0]) { a = TOAST_STOPS[n - 1]; b = TOAST_STOPS[n]; break; }
+    return out.setHex(a[k]).lerp(new THREE.Color(b[k]), (h - a[0]) / (b[0] - a[0] || 1));
+  };
+  if (level.toast) {
+    const T = level.toast, n = T.x1 - T.x0;
+    for (let j = 0; j < T.thick; j++) for (let i = 0; i < n; i++) for (let k = -2; k <= 2; k++) {
+      if ((i === 0 || i === n - 1) && Math.abs(k) === 2) continue;           // rounded corners
+      toastCells.push({ i, k, j, crust: i === 0 || i === n - 1 || Math.abs(k) === 2 });
+    }
+    toastGeo = new THREE.BoxGeometry(1, 1, 1); toastMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    toastMesh = new THREE.InstancedMesh(toastGeo, toastMat, toastCells.length); toastMesh.castShadow = toastMesh.receiveShadow = true;
+    const td = new THREE.Object3D(), tc = new THREE.Color();
+    toastCells.forEach((c, q) => { td.position.set(T.x0 + c.i + 0.5, T.top - T.thick + c.j + 0.5, c.k); td.updateMatrix(); toastMesh.setMatrixAt(q, td.matrix); toastMesh.setColorAt(q, toastColor(0, c.crust, tc)); });
+    toastGroup = new THREE.Group(); toastGroup.add(toastMesh); toastGroup.position.y = 30; group.add(toastGroup);
+  }
 
   // Moving island (level.mover): its own block mesh in a group that main.js slides left and right every frame (world.setMover).
   let moverGroup = null, moverMesh = null;
@@ -445,10 +470,12 @@ export function buildWorld(level) {
     clothTex = new THREE.CanvasTexture(cv); clothTex.wrapS = clothTex.wrapT = THREE.RepeatWrapping; clothTex.repeat.set(40, 40); if (THREE.SRGBColorSpace) clothTex.colorSpace = THREE.SRGBColorSpace;
     waterMat = new THREE.MeshLambertMaterial({ map: clothTex });
   }
+  if (level.rain) waterMat.color.setHex(0x4f7a9c);   // rainy window: a duller, greyer sea
+  if (aurora) { waterMat.color.setHex(0x12406a); waterMat.emissive = new THREE.Color(0x06222a); }   // aurora night: dark teal sea that picks up the glow
   const inner = new THREE.PlaneGeometry(240, 240, 80, 80); inner.rotateX(-Math.PI / 2);
   const sea = new THREE.Mesh(inner, waterMat); sea.position.set(W / 2, 0, 0); sea.receiveShadow = true;
   const base = inner.attributes.position.array.slice();
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: kit ? 0xe9a9a3 : 0x2f86dc }));
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: kit ? 0xe9a9a3 : aurora ? 0x0d2a45 : level.rain ? 0x4f7a9c : 0x2f86dc }));
   ocean.position.set(W / 2, -0.15, 0);
   group.add(sea, ocean);
 
@@ -505,7 +532,22 @@ export function buildWorld(level) {
       boltT = 0.55; boltGroup.visible = true; boltMat.opacity = 1;
     },
     moveGoal(to) { goalTarget = to.x0 - g.x0; },          // slide the goal to a new spot
-    resetGoal() { goalCur = goalTarget = 0; goalGroup.position.x = 0; },
+    setGoalX(x0) { goalGroup.position.x = x0 - g.x0; },   // runaway-goal level (31): put the pad exactly where the physics says it is
+    resetGoal() { goalCur = goalTarget = 0; goalGroup.position.x = 0; toastT0 = null; },
+    // Level 30: drop the bread in (a quick fall and one bounce after each (re)start) and colour every column by its toast level.
+    setToast(heat, t) {
+      if (!toastMesh) return;
+      if (toastT0 === null) toastT0 = t;
+      const u = t - toastT0, tf = Math.sqrt((2 * 24) / 45);                    // falls 24 blocks with g = 45
+      let y = 0;
+      if (u < tf) y = 24 - 0.5 * 45 * u * u; else if (u < tf + 0.8) { const b = u - tf; y = 0.9 * Math.abs(Math.sin(Math.PI * b / 0.4)) * Math.exp(-b * 4.5); }
+      toastGroup.position.y = y; toastGroup.rotation.z = u < tf ? 0.35 * (1 - u / tf) : 0;
+      const key = heat.map((v) => v.toFixed(2)).join();
+      if (key === toastKey) return; toastKey = key;
+      const tc = new THREE.Color();
+      toastCells.forEach((c, q) => toastMesh.setColorAt(q, toastColor(heat[c.i], c.crust, tc)));
+      toastMesh.instanceColor.needsUpdate = true;
+    },
     update(t) {
       const dt = lastT === null ? 0 : Math.min(0.05, t - lastT); lastT = t;
       if (goalCur !== goalTarget) { goalCur += (goalTarget - goalCur) * Math.min(1, dt * 3.5); if (Math.abs(goalTarget - goalCur) < 0.01) goalCur = goalTarget; goalGroup.position.x = goalCur; }
@@ -518,6 +560,10 @@ export function buildWorld(level) {
         if (boltT > 0) { boltT -= dt; boltMat.opacity = Math.max(0, Math.min(1, boltT / 0.3)); if (boltT <= 0) boltGroup.visible = false; }
       }
       if (arrowMat) arrowMat.color.setHSL(0.13, 1, 0.5 + 0.12 * Math.sin(t * 5));   // gentle pulse
+      if (aurora) {                // everything glows softly: the glow colour drifts between teal-green and violet, and breathes
+        const k = 0.5 + 0.5 * Math.sin(t * 0.35), breathe = 0.85 + 0.15 * Math.sin(t * 0.9);
+        blockMat.emissive.setHSL(0.42 + 0.26 * k, 0.75, 0.16 * breathe); waterMat.emissive.setHSL(0.45 + 0.2 * k, 0.7, 0.09 * breathe);
+      }
       if (pirate) {
         flag.rotation.y = Math.sin(t * 3.2) * 0.3; flag.position.z = Math.sin(t * 2.1) * 0.15;
         if (pSunk) { sinkT += dt; pirate.position.y = level.pirate.y - Math.min(sinkT * 0.9, 3.4); pirate.rotation.z = -Math.min(sinkT * 0.22, 0.5); }
@@ -527,6 +573,6 @@ export function buildWorld(level) {
       for (let i = 0; i < p.length; i += 3) p[i + 1] = kit ? 0 : Math.sin(base[i] * 0.45 + t * 1.4) * 0.07 + Math.cos(base[i + 2] * 0.5 + t * 1.1) * 0.07;
       inner.attributes.position.needsUpdate = true;
     },
-    dispose() { coinGeo.forEach((o) => o.dispose()); coinMat.forEach((o) => o.dispose()); pGeo.forEach((o) => o.dispose()); pMat.forEach((o) => o.dispose()); if (flagTex) flagTex.dispose(); if (ballMesh) ballMesh.dispose(); screenGeo.forEach((o) => o.dispose()); screenMat.forEach((o) => o.dispose()); if (screenTex) screenTex.dispose(); hoopParts.forEach((o) => o.dispose()); if (steamMesh) { steamMesh.geometry.dispose(); steamMesh.material.dispose(); } if (clothTex) clothTex.dispose(); if (shipGeo) { shipGeo.dispose(); shipMat.dispose(); padGeo.dispose(); padMat2.dispose(); } if (cloudMat) { cloudMat.dispose(); cloudGeo.dispose(); boltMat.dispose(); } if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
+    dispose() { if (toastGeo) { toastGeo.dispose(); toastMat.dispose(); } coinGeo.forEach((o) => o.dispose()); coinMat.forEach((o) => o.dispose()); pGeo.forEach((o) => o.dispose()); pMat.forEach((o) => o.dispose()); if (flagTex) flagTex.dispose(); if (ballMesh) ballMesh.dispose(); screenGeo.forEach((o) => o.dispose()); screenMat.forEach((o) => o.dispose()); if (screenTex) screenTex.dispose(); hoopParts.forEach((o) => o.dispose()); if (steamMesh) { steamMesh.geometry.dispose(); steamMesh.material.dispose(); } if (clothTex) clothTex.dispose(); if (shipGeo) { shipGeo.dispose(); shipMat.dispose(); padGeo.dispose(); padMat2.dispose(); } if (cloudMat) { cloudMat.dispose(); cloudGeo.dispose(); boltMat.dispose(); } if (moverMesh) { moverMesh.geometry.dispose(); moverMesh.material.dispose(); } mesh.geometry.dispose(); mesh.material.dispose(); inner.dispose(); waterMat.dispose(); },
   };
 }

@@ -6,6 +6,7 @@ import { loadRocketGeometry, RocketView } from './rocket.js';
 import { Lander, rocketsTouch } from './physics.js';
 import { Effects } from './effects.js';
 import { WindStreaks } from './wind.js';
+import { RainWindow } from './rain.js';
 import { Sfx } from './audio.js';
 import { LOSE_LINES, WIN_LINES, randomLine } from './lines.js';
 
@@ -47,15 +48,19 @@ Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, n
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 const sky = createSky(scene);
+const rain = new RainWindow($('rain'));   // level 33: raindrops on the window glass, drawn on a canvas over the game
 // Night levels: the rocket's flame is the only light. A warm point light follows it (bright while thrusting, a flash on crash/win).
 const glow = new THREE.PointLight(0xff9a3c, 0, 26, 2); glow.position.set(0, 0, 2); scene.add(glow);
 let night = false, glowLevel = 0, flashT = 0, flashPos = null;
 let hemiBase = 1.5, stormFlashT = -1, seenStrikes = 0, lastFlash = 0;   // storm levels: base light, lightning flash clock (-1 = none), strikes already shown, last flash strength
-function applyMood(on, stormy) {
-  night = on; effects.night = on; stormy = !!stormy && !on;
-  hemiBase = on ? 0.008 : stormy ? 0.8 : 1.5; hemi.intensity = hemiBase; sun.visible = !on; sun.intensity = stormy ? 0.9 : 2.4;
-  sky.setNight(on); sky.setStorm(stormy);
-  scene.fog.color.setHex(on ? 0x03050a : stormy ? 0x59606e : HORIZON); scene.fog.near = on ? 25 : stormy ? 55 : 80; scene.fog.far = on ? 130 : stormy ? 260 : 320;
+function applyMood(on, stormy, auroraOn, rainy) {
+  night = on; effects.night = on; stormy = !!stormy && !on; auroraOn = !!auroraOn && !on; rainy = !!rainy && !on;
+  hemiBase = on ? 0.008 : stormy ? 0.8 : auroraOn ? 0.95 : rainy ? 1.0 : 1.5; hemi.intensity = hemiBase;
+  hemi.color.setHex(auroraOn ? 0x8fe3cf : 0xffffff); hemi.groundColor.setHex(auroraOn ? 0x4a3d9a : 0x7a9cc0);       // level 32: cool green sky light, violet bounce light
+  sun.visible = !on; sun.intensity = stormy ? 0.9 : auroraOn ? 0.55 : rainy ? 1.1 : 2.4; sun.color.setHex(auroraOn ? 0xa9bcff : rainy ? 0xdde5f0 : 0xfff0d6);   // (aurora: faint moonlight)
+  sky.setNight(on); sky.setStorm(stormy); sky.setAurora(auroraOn); sky.setRain(rainy);
+  scene.fog.color.setHex(on ? 0x03050a : stormy ? 0x59606e : auroraOn ? 0x0e2c3f : rainy ? 0x848d9b : HORIZON);
+  scene.fog.near = on ? 25 : stormy ? 55 : rainy ? 55 : 80; scene.fog.far = on ? 130 : stormy ? 260 : rainy ? 240 : 320;
   glowLevel = 0; flashT = 0; flashPos = null; glow.intensity = 0;
   stormFlashT = -1; seenStrikes = 0; setStormFlash(0);
 }
@@ -92,7 +97,8 @@ function loadLevel(i) {
   if (world) { scene.remove(world.group); world.dispose(); }
   world = buildWorld(level); scene.add(world.group);
   camera.fov = level.camera.fov; camera.updateProjectionMatrix();
-  applyMood(!!level.night, !!level.storm); applyDevice(); applyRetro();
+  applyMood(!!level.night, !!level.storm, !!level.aurora, !!level.rain); applyDevice(); applyRetro();
+  document.body.classList.toggle('rainy', !!level.rain); rain.setOn(!!level.rain);   // level 33: the window overlay + a slight blur
   if (windFx) { windFx.dispose(scene); windFx = null; }
   if (level.wind) windFx = new WindStreaks(scene, level);
   effects.clear(); resetLevel();
@@ -170,7 +176,7 @@ function applyRetro() {
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
-  applyRetro(); camera.aspect = w / h; camera.updateProjectionMatrix(); applyDevice();
+  applyRetro(); camera.aspect = w / h; camera.updateProjectionMatrix(); applyDevice(); rain.resize();
 }
 addEventListener('resize', resize);
 
@@ -245,7 +251,8 @@ function snapPhoto() {
   let sx = (p.x * 0.5 + 0.5) * src.width - side / 2, sy = (-p.y * 0.5 + 0.5) * src.height - side / 2;
   sx = Math.max(0, Math.min(src.width - side, sx)); sy = Math.max(0, Math.min(src.height - side, sy));
   const out = document.createElement('canvas'); out.width = out.height = 480;
-  out.getContext('2d').drawImage(src, sx, sy, side, side, 0, 0, 480, 480);
+  const oc = out.getContext('2d'); oc.drawImage(src, sx, sy, side, side, 0, 0, 480, 480);
+  if (level.rain && rain.on) { const rs = rain.cv.width / src.width; oc.drawImage(rain.cv, sx * rs, sy * rs, side * rs, side * rs, 0, 0, 480, 480); }   // the photo is taken through the wet window too
   try { photo = out.toDataURL('image/jpeg', 0.9); } catch (e) { photo = null; }
   const f = $('flash'); f.classList.remove('hidden'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
   setTimeout(() => f.classList.add('hidden'), 400);
@@ -322,6 +329,10 @@ function frame(now) {
       else if (e.t === 'coin') sfx.coin();
     }
     for (const b of lander.balls) if (Math.random() < 0.5) effects.emit(b.x, b.y, 0, 0, 0.3, 0, 0.35, 0.2, 0x8a8f99);   // smoke trail behind each cannonball
+    if (lander.toast && lander.toast.hit && Math.random() < 0.55) {      // level 30: the flame is toasting the bread: white wisps, dark smoke once it is nearly burnt
+      const T = level.toast, hx = lander.toast.hit.x, col = Math.max(0, Math.min(lander.toast.heat.length - 1, Math.floor(hx - T.x0)));
+      effects.emit(hx + (Math.random() - 0.5) * 0.9, T.top + 0.3, (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 0.6, 1.3 + Math.random(), 0, 0.8, 0.22 + Math.random() * 0.16, lander.toast.heat[col] > 0.75 ? 0x2a2a2a : 0xe8e8e8);
+    }
     const dprev = duo ? duo.state : '';
     if (duo) duo.update(dt, inp);                      // level 20: the second rocket gets exactly the same keys (a rocket that has won ignores them)
     if (ghost && ghost.state !== 'crashed') {          // level 16: the mirror copies you, left and right swapped
@@ -379,6 +390,9 @@ function frame(now) {
   { const showHeat = !!level.heat && mode !== 'menu' && mode !== 'levels', tm = $('temp');       // heat level: temperature meter (green -> yellow -> orange -> red)
     tm.classList.toggle('hidden', !showHeat);
     if (showHeat) { const hp = Math.max(0, Math.min(1, lander.heat)); $('tempBar').style.clipPath = `inset(0 ${(100 - hp * 100).toFixed(1)}% 0 0)`; tm.classList.toggle('hot', hp > 0.8); } }
+  if (lander.toast) world.setToast(lander.toast.heat, clock);       // level 30: the falling bread and its colours
+  if (level.runner) world.setGoalX(lander.goal.x0);                  // level 31: the runaway goal pad
+  sfx.setRain(!!level.rain && mode !== 'menu' && mode !== 'levels'); // level 33: soft rain loop
   if (world.setCoins) world.setCoins(lander.got, clock);            // coin level: spinning coins
   if (world.setSteam) world.setSteam(clock, lander.kt);        // kitchen levels: steam puffs
   if (world.setGate) world.setGate(lander.lift, lander.padOn);   // switch-gate level: raise/lower gate, red/green pad
@@ -421,6 +435,7 @@ function frame(now) {
   sun.position.set(camTarget.x - 14, camTarget.y + 26, 16); sun.target.position.copy(camTarget);
   sky.update(dt, camera.position);
   renderer.render(scene, camera);
+  if (level.rain) { rain.update(dt); rain.draw(renderer.domElement); }   // level 33: raindrops on the glass (copies the picture we just drew)
   if (photoDue > 0) { photoDue -= dt; if (photoDue <= 0) { photoDue = -1; snapPhoto(); } }
   requestAnimationFrame(frame);
 }
@@ -434,6 +449,6 @@ function frame(now) {
   ghostView = new RocketView(rocketGeo, true); ghostView.group.visible = false; scene.add(ghostView.group);
   loadLevel(0); show('menu');
   $('loading').classList.add('hidden');
-  window.__game = { get lander() { return lander; }, get mode() { return mode; }, startPlay, keys };   // handy for debugging
+  window.__game = { get lander() { return lander; }, get mode() { return mode; }, get scene() { return scene; }, get camera() { return camera; }, startPlay, keys };   // handy for debugging
   requestAnimationFrame(frame);
 })();

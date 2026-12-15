@@ -5,6 +5,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #cfeaff; tou
   font-family: "Lilita One", ui-rounded, "Trebuchet MS", system-ui, sans-serif; color: #fff; }
 canvas { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; width: 100%; height: 100%; display: block; }
 .hidden { display: none !important; }
+#rain { z-index: 3; pointer-events: none; }                 /* level 33: the rainy window, over the game canvas but under every menu / HUD */
+body.rainy #c { filter: blur(1.5px); }                       /* raindrops blur the view a little: land by feel */
 
 #loading { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; display: grid; place-items: center; background: #3d8fe6; font-size: 28px; font-weight: 800; z-index: 20; }
 

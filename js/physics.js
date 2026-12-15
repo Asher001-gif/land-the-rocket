@@ -75,6 +75,8 @@ export class Lander {
     this.nextAt = L.volleys ? L.volleys.first : 0; this.lastPat = -1; this.lastSig = -99;   // level 26: when the next volley starts, last pattern id / signature (so it never repeats)
     this.sx = L.pirate ? L.pirate.bx + (L.raid ? L.raid.slide : 0) : 0;   // x of the pirate ship's bow (level 27: it sails in from the right)
     this.raidOn = false; this.raidT = 0; this.fired = false; this.rammed = false;   // level 27: ship triggered / seconds since / cannons have fired / you rammed it
+    this.toast = L.toast ? { heat: new Array(L.toast.x1 - L.toast.x0).fill(0), hit: null } : null;   // level 30: toast level (0..1) of every column of the bread, and where the flame is hitting it this frame
+    this.runV = 0; this.runDir = 1;                             // level 31: speed / last direction of the runaway goal pad
     this.simon = L.simon ? this.simonInit() : null;             // level 28: the Simon Says screen state
     this.x = (L.start.x0 + L.start.x1) / 2;
     this.y = L.sling ? this.H(this.x) + L.sling.h : (L.grid ? L.start.y : this.H(this.x)) + FOOT_Y;   // sling levels: rocket sits in a ring above the ground
@@ -118,6 +120,7 @@ export class Lander {
     if (this.level.storm && this.state !== 'crashed' && this.state !== 'won') this.updateStorm(dt);
     if (this.level.pirate) this.updatePirate(dt);
     if (this.level.simon && this.state !== 'crashed' && this.state !== 'won') this.updateSimon(dt);
+    if (this.level.runner && this.state !== 'crashed' && this.state !== 'won') this.updateRunner(dt);
     if (this.state === 'crashed') return;
     if (this.level.mover) this.updateMover(dt);
     if (this.level.ship) this.updateShip(dt);
@@ -135,9 +138,51 @@ export class Lander {
     const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
     for (let s = 0; s < n && this.state === 'flying'; s++) this.sub(h, inp);
 
+    if (this.toast && this.state === 'flying') this.updateToast(dt);
     this.checkBounds();
     this.checkNearGoal();
     this.checkShip();
+  }
+
+  // Level 31 (level.runner = { min, max, flee, speed }): the goal pad runs away from the rocket by itself. Whenever the rocket is within `flee` blocks (sideways) the pad
+  // scurries away from it along the island - faster the closer you are - and it stops dead at `min` / `max` (the island's edges), where you can trap it and land on it.
+  updateRunner(dt) {
+    const R = this.level.runner, g = this.goal, w = g.x1 - g.x0, cx = (g.x0 + g.x1) / 2, dx = cx - this.x, d = Math.abs(dx);
+    let target = 0;
+    if (d < R.flee) {
+      if (d > 0.4) this.runDir = Math.sign(dx);                               // directly underneath you: keep running the way it was going
+      target = this.runDir * R.speed * (0.55 + 0.9 * (1 - d / R.flee));
+    }
+    this.runV += (target - this.runV) * Math.min(1, dt * 8);
+    let x0 = g.x0 + this.runV * dt;
+    if (x0 < R.min) { x0 = R.min; this.runV = 0; } else if (x0 > R.max - w) { x0 = R.max - w; this.runV = 0; }   // cornered at the edge of the island
+    g.x0 = x0; g.x1 = x0 + w;
+  }
+
+  // Level 30 (level.toast = { x0, x1, top, reach, rate, sigma, end, win }): the rocket's flame toasts the slice of bread. The flame leaves the nozzle along the rocket's axis
+  // (pointing down), hits the bread's surface `t` blocks away (only if t < reach) and heats the columns around that spot (a bell curve `sigma` wide), more the closer it is.
+  // `toast.hit` = where it hit this frame (for smoke). Any column at 1 = burnt (fail). Both ends (the first / last `end` columns) at `win` on average = win.
+  updateToast(dt) {
+    const T = this.level.toast, ts = this.toast; ts.hit = null;
+    if (!this.thrusting) return;
+    const s = Math.sin(this.a), c = Math.cos(this.a);
+    if (c < 0.25) return;                                       // the flame is not pointing down at the bread
+    const nx = this.x - 1.26 * s, ny = this.y - 1.26 * c, t = (ny - T.top) / c;
+    if (t < 0 || t > T.reach) return;
+    const hx = nx - s * t, power = Math.pow(1 - t / T.reach, 1.5) * Math.min(1, (c - 0.25) / 0.4);
+    if (hx < T.x0 - 2 || hx > T.x1 + 2) return;
+    ts.hit = { x: hx, y: T.top };
+    for (let i = 0; i < ts.heat.length; i++) {
+      const d = T.x0 + i + 0.5 - hx;
+      ts.heat[i] = Math.min(1.2, ts.heat[i] + T.rate * power * Math.exp(-(d * d) / (2 * T.sigma * T.sigma)) * dt);
+    }
+    if (ts.heat.some((v) => v >= 1)) {
+      this.doCrash('You burnt the toast! Use short, gentle bursts.');
+      this.crash = { ...this.crash, x: hx, y: T.top + 0.5, water: false };   // the explosion (and the photo) is at the bread
+      return;
+    }
+    const n = ts.heat.length, e = T.end, mean = (a, b) => ts.heat.slice(a, b).reduce((u, v) => u + v, 0) / (b - a);
+    if (mean(0, e) >= T.win && mean(n - e, n) >= T.win) { this.state = 'won'; this.vx = this.vy = 0; this.thrusting = false; }
   }
 
   // Heat levels (level.heat = { up, down }): thrusting heats the rocket, any time the engine is off it cools slowly. Full heat = the rocket burns up.

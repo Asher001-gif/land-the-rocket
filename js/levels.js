@@ -29,6 +29,18 @@ const KITCHEN = {
   camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
 };
 
+// Toasting map (level 30): the kitchen again (plates on the gingham tablecloth), but no cake and no steam. A slice of bread drops onto the FIRST plate, right next to your start pad.
+// The bread is `toast.x1 - toast.x0` columns wide and `toast.thick` (2) blocks tall (it is solid, so you can even stand on it); its surface is `toast.top` above the sea.
+const TOAST_MAP = {
+  ...KITCHEN,
+  cake: null,
+  steam: undefined,
+  heights: fromSegments(76, [[0, 1, 1], [1, 17, 2], [17, 18, 1], [28, 29, 1], [29, 43, 2], [43, 44, 1], [54, 55, 1], [55, 73, 2], [73, 74, 1], [8, 16, 4]]),
+  start: { x0: 3, x1: 6 },
+  goal: { x0: -50, x1: -46 },           // (unused: noGoal)
+  noGoal: true,
+};
+
 export const LEVELS = [
   {
     id: 1,
@@ -563,5 +575,70 @@ export const LEVELS = [
     trees: [],
     bounds: { minX: -1, maxX: 57, maxY: 25 },    // = the edges of the screen
     camera: { offset: [0, 0, 40], roll: 0, fov: 45, fixed: { cx: 28, cy: 9, halfW: 32, halfH: 14 } },
+  },
+  {
+    id: 30,
+    name: 'Toasting',
+    tagline: "Fast! I'm already late.",
+    ...TOAST_MAP,
+    // A slice of bread falls onto the plate next to you. Aim the rocket's FLAME at it: every column of the bread has a toast level 0..1 (cream -> golden -> brown -> black).
+    // The flame heats the bread where it points (closer = hotter, `reach` = how far the flame reaches, `rate` = heat/s point-blank, `sigma` = how wide the heated spot is, in blocks).
+    // Do nothing and nothing happens. Win when BOTH ends (the first/last `end` columns) are on average at `win` (golden brown); if any spot reaches 1 (black) the toast is burnt = fail.
+    // Physics: `Lander.updateToast` (js/physics.js); the bread and its colours: `world.setToast` (js/world.js).
+    toast: { x0: 8, x1: 16, top: 4, thick: 2, reach: 5.5, rate: 0.9, sigma: 1.3, end: 3, win: 0.6 },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Toast both ends of the bread with your flame: brown is good, black is burnt!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Toast both ends of the bread: brown is good, black is burnt!' },
+  },
+  {
+    id: 31,
+    name: 'Ligma Gate',
+    tagline: 'Nice try',
+    width: 104,
+    halfDepth: 4,
+    // Start island, then ONE LONG goal island (x 34-98). The black & white pad runs away on its own: when you get within `flee` blocks it scurries away from you along the island
+    // (`speed` blocks/s, faster the closer you are) and stops when it reaches the island's edge (`min` / `max` = the furthest left / right x it can reach). Trap it against an edge and land on it.
+    // Logic: `Lander.updateRunner` (js/physics.js); the pad is drawn like a `goalMoves` pad and slid every frame with `world.setGoalX`.
+    heights: fromSegments(104, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [32, 34, 2], [34, 98, 3], [98, 100, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 62, x1: 66 },           // where the pad starts (it moves)
+    runner: { min: 35, max: 97, flee: 12, speed: 6.5 },
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; The landing pad runs away from you: trap it against the edge of the island!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; The landing pad runs away: trap it against the edge of the island!' },
+    trees: [[3, -3], [12, -4], [16, -3], [40, -4], [52, -3], [72, -4], [84, -3], [94, -4]],
+    bounds: { minX: -40, maxX: 150, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
+  },
+  {
+    id: 32,
+    name: 'Aurora Night',
+    tagline: 'Look up',
+    width: 72,
+    halfDepth: 4,
+    // A calm one: no enemies, no timers, no tricks. Three islands in a row, goal on the THIRD. The sky is a starry night (the stars twinkle) with green and purple northern lights
+    // (`aurora: true`) and every island glows softly (it is lit by a slowly shifting green/purple glow, see world.js). The camera sits low and looks level so the lights fill the top of the screen.
+    heights: fromSegments(72, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [28, 30, 2], [30, 40, 3], [40, 42, 2], [50, 52, 2], [52, 68, 3], [68, 70, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 58, x1: 62 },
+    aurora: true,
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Take your time and enjoy the lights', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Take your time and enjoy the lights' },
+    trees: [[3, -3], [12, -4], [16, -3], [32, -4], [37, -3], [54, -4], [64, -3]],
+    bounds: { minX: -40, maxX: 110, maxY: 60 },
+    camera: { offset: [8, 2.5, 18], roll: 0, fov: 50 },
+  },
+  {
+    id: 33,
+    name: 'Rainy Window',
+    tagline: "Rain, it's done bro! 👍",
+    width: 58,
+    halfDepth: 4,
+    // Same islands as level 2, but you are watching from behind a rainy window (`rain: true`): a canvas laid over the game (js/rain.js) draws raindrops that slide down the glass
+    // (each one is a tiny upside-down lens of the scene), small droplets, streaks and a window frame; the whole picture is blurred a little (CSS, `body.rainy`), and a soft rain loop plays
+    // (`Sfx.setRain`, synthesized). Grey rainy sky. No wind, no tricks: you just land by feel.
+    heights: fromSegments(58, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [32, 34, 2], [34, 54, 3], [54, 56, 1]]),
+    start: { x0: 5, x1: 8 },
+    goal: { x0: 42, x1: 46 },
+    rain: true,
+    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; The window is rainy: land by feel!', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; The window is rainy: land by feel!' },
+    trees: [[3, -3], [12, -4], [16, -3], [35, -4], [38, -3], [50, -4], [52, -3]],
+    bounds: { minX: -40, maxX: 100, maxY: 60 },
+    camera: { offset: [7, 5.5, 15], roll: 0, fov: 45 },
   },
 ];
