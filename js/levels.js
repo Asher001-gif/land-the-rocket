@@ -608,23 +608,6 @@ export const LEVELS = [
   },
   {
     id: 32,
-    name: 'Aurora Night',
-    tagline: 'Look up',
-    width: 72,
-    halfDepth: 4,
-    // A calm one: no enemies, no timers, no tricks. Three islands in a row, goal on the THIRD. The sky is a starry night (the stars twinkle) with green and purple northern lights
-    // (`aurora: true`) and every island glows softly (it is lit by a slowly shifting green/purple glow, see world.js). The camera sits low and looks level so the lights fill the top of the screen.
-    heights: fromSegments(72, [[0, 2, 1], [2, 18, 3], [18, 20, 2], [28, 30, 2], [30, 40, 3], [40, 42, 2], [50, 52, 2], [52, 68, 3], [68, 70, 1]]),
-    start: { x0: 5, x1: 8 },
-    goal: { x0: 58, x1: 62 },
-    aurora: true,
-    howto: { desktop: 'A / D or ← → to rotate &nbsp;·&nbsp; ↑ to thrust &nbsp;·&nbsp; Take your time and enjoy the lights', touch: 'Hold ◀ ▶ to rotate &nbsp;·&nbsp; Tap &amp; hold anywhere to thrust &nbsp;·&nbsp; Take your time and enjoy the lights' },
-    trees: [[3, -3], [12, -4], [16, -3], [32, -4], [37, -3], [54, -4], [64, -3]],
-    bounds: { minX: -40, maxX: 110, maxY: 60 },
-    camera: { offset: [8, 2.5, 18], roll: 0, fov: 50 },
-  },
-  {
-    id: 33,
     name: 'Rainy Window',
     tagline: "Rain, it's done bro! 👍",
     width: 58,
