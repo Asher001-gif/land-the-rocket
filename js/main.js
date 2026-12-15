@@ -105,6 +105,33 @@ function rebuildWorld() {
   document.body.classList.toggle('rainy', !!level.rain); rain.setOn(!!level.rain);
 }
 
+
+// Architect weather step: preview the selected sky/mood live (no block in the sky).
+let archWeatherPreview = null;
+function archPreviewWeather() {
+  if (!lander || !lander.arch || lander.arch.done || !level.architect) {
+    if (archWeatherPreview !== null) { archWeatherPreview = null; }
+    return;
+  }
+  const kind = level.architect.steps[lander.arch.step];
+  if (kind !== 'weather') {
+    if (archWeatherPreview !== null) {
+      archWeatherPreview = null;
+      applyMood(!!level.night, !!level.storm, !!level.aurora, !!level.rain);
+      if (windFx) { windFx.dispose(scene); windFx = null; }
+      if (level.wind) windFx = new WindStreaks(scene, level);
+    }
+    return;
+  }
+  const id = level.architect.weathers[lander.arch.weather].id;
+  if (archWeatherPreview === id) return;
+  archWeatherPreview = id;
+  const nightOn = id === 'night', cloudy = id === 'cloudy', windy = id === 'wind';
+  applyMood(nightOn, cloudy, false, false);
+  if (windFx) { windFx.dispose(scene); windFx = null; }
+  if (windy) windFx = new WindStreaks(scene, { wind: level.architect.wind });
+}
+
 function archHowTo() {
   if (!level.architect || !lander || !lander.arch || lander.arch.done) return null;
   const A = level.architect, kind = A.steps[lander.arch.step];
@@ -187,8 +214,20 @@ function followTarget() {
   if (level.camera.fixed) return new THREE.Vector3(level.camera.fixed.cx, level.camera.fixed.cy, 0);
   if (lander && lander.arch && !lander.arch.done) {
     const A = level.architect;
-    const mid = (A.minX + A.maxX) / 2;
-    return new THREE.Vector3(mid * 0.55 + lander.x * 0.45, 8, 0);
+    const kind = A.steps[lander.arch.step];
+    // Follow the piece being moved (ship / wall / island). Weather: frame the built course.
+    if (kind === 'weather') {
+      const xs = [lander.x, A.minX, A.maxX];
+      if (lander.arch.placed.ship != null) xs.push(lander.arch.placed.ship + A.ship.w / 2);
+      if (lander.arch.placed.goal != null) xs.push(lander.arch.placed.goal + A.goal.islandW / 2);
+      const cx = xs.reduce((a, b) => a + b, 0) / xs.length;
+      return new THREE.Vector3(cx, 9, 0);
+    }
+    let cx = lander.arch.cursor;
+    if (kind === 'ship') cx += A.ship.w / 2;
+    else if (kind === 'wall') cx += A.wall.w / 2;
+    else if (kind === 'goal') cx += A.goal.islandW / 2;
+    return new THREE.Vector3(cx, kind === 'wall' ? 10 : 7, 0);
   }
   if (duo) return new THREE.Vector3((lander.x + duo.x) / 2 + 1.5, Math.max(lander.y, duo.y, 4) + 1, 0);   // level 20: frame both rockets
   if (blindOn) return new THREE.Vector3(level.blind.camX, 5, 0);       // level 15: parked on the goal island, the rocket is off screen
@@ -475,10 +514,11 @@ function frame(now) {
   if (world.setArchMarker) {
     if (lander.arch && !lander.arch.done) {
       const kind = level.architect.steps[lander.arch.step];
-      if (kind === 'weather') world.setArchMarker('weather', (level.architect.minX + level.architect.maxX) / 2 - 3, true, lander.archPulse);
+      if (kind === 'weather') world.setArchMarker(null);   // no sky block — mood preview only
       else world.setArchMarker(kind, lander.arch.cursor, lander.archValid(kind, lander.arch.cursor), lander.archPulse);
     } else world.setArchMarker(null);
   }
+  archPreviewWeather();
   if (world.setPirate) world.setPirate(lander.sx, level.raid ? lander.raidOn : true, lander.rammed, lander.aim);   // pirate levels: ship position, barrels
   if (world.setBalls) world.setBalls(lander.balls);                  // pirate levels: cannonballs
   if (world.setScreen) world.setScreen(lander.simon);                // level 28: the Simon Says screen

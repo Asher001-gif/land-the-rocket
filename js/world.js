@@ -480,12 +480,63 @@ export function buildWorld(level) {
   group.add(sea, ocean);
 
 
-  // Architect cursor (level 33): a translucent prism showing where the next piece will land.
-  const archGroup = new THREE.Group(); archGroup.visible = false; group.add(archGroup);
-  const archMatOk = new THREE.MeshLambertMaterial({ color: 0x6dff8a, transparent: true, opacity: 0.45, depthWrite: false });
-  const archMatBad = new THREE.MeshLambertMaterial({ color: 0xff5a5a, transparent: true, opacity: 0.45, depthWrite: false });
-  let archMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 3.2), archMatOk);
-  archGroup.add(archMesh);
+  // Architect ghosts (level 33): light-green (or red if invalid) previews of the ship / wall / goal island. Weather step shows nothing.
+  const archRoot = new THREE.Group(); archRoot.visible = false; group.add(archRoot);
+  const archMatOk = new THREE.MeshLambertMaterial({ color: 0x7dff9a, transparent: true, opacity: 0.42, depthWrite: false, flatShading: true });
+  const archMatBad = new THREE.MeshLambertMaterial({ color: 0xff6a6a, transparent: true, opacity: 0.42, depthWrite: false, flatShading: true });
+  const archMatOkPad = new THREE.MeshLambertMaterial({ color: 0xb8ffc8, transparent: true, opacity: 0.5, depthWrite: false, flatShading: true });
+  const archMatBadPad = new THREE.MeshLambertMaterial({ color: 0xffb0b0, transparent: true, opacity: 0.5, depthWrite: false, flatShading: true });
+  // Ghost ship from the same carrier mesh, tinted.
+  const archShip = new THREE.Group();
+  {
+    const m = SHIP_MESH, c3 = new THREE.Color(0x7dff9a);
+    const pos = m.attributes.position, nor = m.attributes.normal, col = m.attributes.color;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', pos); if (nor) g.setAttribute('normal', nor);
+    // wash vertex colours toward mint green
+    if (col) {
+      const arr = col.array.slice(), n = arr.length / 3;
+      for (let i = 0; i < n; i++) { arr[i * 3] = arr[i * 3] * 0.25 + 0.49; arr[i * 3 + 1] = arr[i * 3 + 1] * 0.25 + 0.88; arr[i * 3 + 2] = arr[i * 3 + 2] * 0.25 + 0.55; }
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    }
+    const hull = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: !!col, color: 0x7dff9a, transparent: true, opacity: 0.4, depthWrite: false, flatShading: true }));
+    archShip.add(hull);
+    // simple ghost barrels
+    for (const c of (level.architect && level.architect.ship ? level.architect.ship.cannons : [{ x: 1 }, { x: 3 }, { x: 5 }])) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 0.4), archMatOk);
+      bar.position.set(c.x - 0.75, 0.7, 0); archShip.add(bar);
+    }
+    archShip.visible = false; archRoot.add(archShip);
+  }
+  // Ghost wall pillar (stack of blocks)
+  const archWall = new THREE.Group(); archWall.visible = false; archRoot.add(archWall);
+  // Ghost goal island + checker pad
+  const archGoal = new THREE.Group(); archGoal.visible = false; archRoot.add(archGoal);
+
+  function archRebuildWall(w, h, mat) {
+    while (archWall.children.length) archWall.remove(archWall.children[0]);
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) for (const k of [-1, 0, 1]) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.96, 0.96), mat);
+      b.position.set(i + 0.5, j + 0.5, k); archWall.add(b);
+    }
+  }
+  function archRebuildGoal(iw, pw, h, mat, padMat) {
+    while (archGoal.children.length) archGoal.remove(archGoal.children[0]);
+    const g0 = Math.floor((iw - pw) / 2);
+    for (let i = 0; i < iw; i++) {
+      const hh = (i === 0 || i === iw - 1) ? Math.max(1, h - 1) : h;
+      for (let j = 0; j < hh; j++) for (const k of [-2, -1, 0, 1, 2]) {
+        const onPad = j === hh - 1 && i >= g0 && i < g0 + pw && Math.abs(k) <= 2;
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.96, 0.96), onPad ? padMat : mat);
+        b.position.set(i + 0.5, j + 0.5, k); archGoal.add(b);
+      }
+    }
+  }
+  if (level.architect) {
+    const A = level.architect;
+    archRebuildWall(A.wall.w, A.wall.h, archMatOk);
+    archRebuildGoal(A.goal.islandW, A.goal.padW, A.goal.h, archMatOk, archMatOkPad);
+  }
 
   return {
     group,
@@ -513,19 +564,38 @@ export function buildWorld(level) {
     },
     setMover(off) { if (moverGroup) moverGroup.position.x = level.mover.bx + off; },   // moving-island levels
     setArchMarker(kind, x, valid, pulse) {
-      if (!kind) { archGroup.visible = false; return; }
-      archGroup.visible = true;
+      // Weather selection: show nothing in the sky — mood is previewed by main.js instead.
+      if (!kind || kind === 'weather') { archRoot.visible = false; return; }
+      archRoot.visible = true;
       const A = level.architect;
-      let w = 2, h = 3, y = 1.5;
-      if (kind === 'ship') { w = A.ship.w; h = 2.2; y = A.ship.y + 0.6; }
-      else if (kind === 'wall') { w = A.wall.w; h = A.wall.h; y = h / 2; }
-      else if (kind === 'goal') { w = A.goal.islandW; h = A.goal.h; y = h / 2; }
-      else if (kind === 'weather') { w = 6; h = 1.2; y = 10; }
-      archMesh.scale.set(w, h, 1);
-      archMesh.position.set(x + w / 2, y, 0);
-      archMesh.material = valid ? archMatOk : archMatBad;
-      const s = 1 + 0.04 * Math.sin((pulse || 0) * 6);
-      archGroup.scale.set(s, s, 1);
+      const mat = valid ? archMatOk : archMatBad;
+      const padMat = valid ? archMatOkPad : archMatBadPad;
+      const bob = 0.06 * Math.sin((pulse || 0) * 5);
+      archShip.visible = kind === 'ship';
+      archWall.visible = kind === 'wall';
+      archGoal.visible = kind === 'goal';
+      // recolour all meshes in the active ghost
+      const tint = (root, usePad) => {
+        root.traverse((o) => {
+          if (!o.isMesh) return;
+          if (usePad && (o.material === archMatOkPad || o.material === archMatBadPad)) o.material = padMat;
+          else if (o.material && o.material.transparent) {
+            if (o.material.vertexColors) { o.material.opacity = valid ? 0.4 : 0.38; o.material.color.setHex(valid ? 0x7dff9a : 0xff6a6a); }
+            else o.material = mat;
+          }
+        });
+      };
+      if (kind === 'ship') {
+        tint(archShip, false);
+        archShip.position.set(x, (A.ship.y || 1.5) + bob, 0);
+      } else if (kind === 'wall') {
+        // rebuild if materials swapped for valid/invalid contrast on blocks
+        archRebuildWall(A.wall.w, A.wall.h, mat);
+        archWall.position.set(x, bob, 0);
+      } else if (kind === 'goal') {
+        archRebuildGoal(A.goal.islandW, A.goal.padW, A.goal.h, mat, padMat);
+        archGoal.position.set(x, bob, 0);
+      }
     },
     setPirate(x, show, sunk, aim) {      // pirate levels: where the ship is, is it there yet, has it been rammed, and each barrel's elevation
       if (!pirate) return;
